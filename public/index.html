@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=14">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/" aria-label="联机小游戏大厅首页"><span aria-hidden="true">✦</span> 游戏大厅</a>
+  <nav class="site-nav" aria-label="大厅导航">
+    <a href="#games">游戏库</a>
+    <a href="#leaderboard">积分榜</a>
+  </nav>
+  <div class="header-actions">
+    <div data-theme-switch></div>
+    <button id="open-login" type="button">登录 / 注册</button>
+    <div id="profile" class="profile" hidden>
+      <span><b id="profile-name"></b><small id="profile-points"></small></span>
+      <button id="logout" type="button">退出</button>
+    </div>
+  </div>
+</header>
+
+<main class="lobby">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="hero-label"><i aria-hidden="true"></i> 好友联机 · 单人挑战</p>
+      <h1 id="hero-title">今天，<br>开哪一局？</h1>
+      <p class="hero-intro">叫上朋友组个局，或和机器人切磋。<br>每赢一局，胜场积分 +1。</p>
+      <a class="button-link primary" href="#games">挑个游戏 <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="hero-scene" aria-hidden="true">
+      <div class="scene-sun"></div>
+      <div class="scene-horizon"></div>
+      <span class="scene-star star-one">✦</span>
+      <span class="scene-star star-two">✧</span>
+      <div class="controller">
+        <i class="controller-cross"></i><i class="controller-center"></i><i class="controller-buttons"></i>
+      </div>
+    </div>
+  </section>
+
+  <div class="lobby-body">
+    <section class="game-library" id="games" aria-labelledby="library-title">
+      <div class="section-head">
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+          <h2 id="library-title">游戏库</h2>
+          <span id="lobby-live" class="lobby-live-badge" hidden></span>
+        </div>
+        <div class="library-tools">
+          <input id="game-search" class="lobby-input" type="search" placeholder="搜索游戏…" aria-label="搜索游戏">
+          <form id="quick-join-form" class="quick-join">
+            <input id="quick-room-id" class="lobby-input code" maxlength="4" placeholder="房间号" aria-label="输入4位房间号加入">
+            <button type="submit" class="mini">直达</button>
+          </form>
+          <div class="game-filters" aria-label="游戏分类">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="board" aria-pressed="false">棋牌</button>
+            <button type="button" data-filter="arcade" aria-pressed="false">街机</button>
+            <button type="button" data-filter="party" aria-pressed="false">派对</button>
+          </div>
+        </div>
+      </div>
+      <div class="cards" id="game-cards" aria-live="polite"><p class="empty">正在连接大厅…</p></div>
+    </section>
+
+    <aside class="leaderboard" id="leaderboard" aria-labelledby="leaderboard-title">
+      <div class="leaderboard-head">
+        <div><h2 id="leaderboard-title">胜场积分榜</h2><p>每位获胜玩家加 1 分</p></div>
+        <span aria-hidden="true">★</span>
+      </div>
+      <p id="leaderboard-empty" class="empty">正在加载积分榜…</p>
+      <ol id="leaderboard-list" class="leaderboard-list"></ol>
+    </aside>
+  </div>
+</main>
+
+<dialog id="room-panel" class="panel-card" aria-labelledby="panel-game-name">
+  <div class="panel-head">
+    <h2 id="panel-game-name"></h2>
+    <form method="dialog"><button class="mini" aria-label="关闭房间列表">关闭</button></form>
+  </div>
+  <div id="room-list"></div>
+  <button id="create-room" class="primary wide" type="button">创建房间</button>
+</dialog>
+
+<dialog id="account-panel" class="panel-card" aria-labelledby="account-title">
+  <div class="panel-head">
+    <h2 id="account-title">登录账号</h2>
+    <form method="dialog"><button class="mini" aria-label="关闭账号弹窗">关闭</button></form>
+  </div>
+  <form id="account-form" class="account-form">
+    <label for="username">账号</label>
+    <input id="username" name="username" autocomplete="username" maxlength="12" required>
+    <label for="password">密码</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+    <p id="account-help" class="form-help" hidden>账号可用中文、字母、数字、下划线或连字符。密码至少 8 位。</p>
+    <p id="account-error" class="form-error" role="status"></p>
+    <button id="account-submit" class="primary" type="submit">登录</button>
+  </form>
+  <button id="account-switch" class="text-button" type="button">没有账号？注册一个</button>
+</dialog>
+
+<script src="/js/net.js?v=12"></script>
+<script src="/js/lobby.js?v=14"></script>
+</body>
+</html>

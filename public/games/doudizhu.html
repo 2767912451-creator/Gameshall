@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>斗地主 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=11">
+<style>
+  .dj-table {
+    display: flex; flex-direction: column; gap: 10px; align-items: center;
+    padding: 10px; background: rgba(0,0,0,.25); border-radius: 14px; min-height: 560px;
+  }
+  .dj-landlord { color: #f1c40f; font-size: 12px; margin-left: 4px; }
+  .dj-bottom-cards { display: flex; gap: 4px; align-items: center; }
+  .dj-bottom-cards .label { font-size: 12px; color: #95a5a6; margin-right: 6px; }
+  .dj-me { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+  .play-buttons { display: flex; gap: 10px; margin-top: 4px; }
+  .bid-buttons { display: flex; gap: 10px; }
+  .my-info { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="game-wrap">
+  <div class="game-head">
+    <h2>🃏 斗地主</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <div class="dj-table" id="dj-table">
+      <div class="dj-bottom-cards"><span class="label">底牌</span><div id="bottom-cards" class="flex" style="display:flex;gap:4px"></div></div>
+      <div class="opp-row" id="opps"></div>
+      <div class="played-zone" id="table"></div>
+      <div class="dj-me">
+        <div class="my-info" id="my-info"></div>
+        <div id="bid-buttons" class="bid-buttons" style="display:none"></div>
+        <div class="op-hand" id="my-hand"></div>
+        <div class="play-buttons" id="play-buttons" style="display:none">
+          <button id="btn-hint">提示</button>
+          <button id="btn-pass">不要</button>
+          <button id="btn-play" class="primary">出牌</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;color:#bdc3c7"></p>
+      <p id="over-score" style="margin-bottom:14px;color:#f1c40f;font-size:14px"></p>
+      <button class="primary" onclick="location.reload()">再来一局（回房间）</button>
+      <button onclick="location.href='/'">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/cards.js?v=8"></script>
+<script src="/js/doudizhu.js?v=10"></script>
+</body>
+</html>

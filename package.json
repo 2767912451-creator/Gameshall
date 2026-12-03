@@ -1,0 +1,12 @@
+{
+  "name": "games-hall",
+  "version": "1.0.0",
+  "description": "包含棋牌、街机和派对游戏的联机大厅",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/run_all.js"
+  },
+  "engines": { "node": ">=12" },
+  "license": "MIT"
+}

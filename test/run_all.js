@@ -1,0 +1,539 @@
+// 引擎冒烟测试总入口：node test/run_all.js
+'use strict';
+
+const assert = require('assert');
+const crypto = require('crypto');
+const WsClient = require('./ws_client');
+
+const BASE = 'ws://127.0.0.1:' + (process.env.PORT || 8890) + '/ws';
+let passed = 0, failed = 0;
+
+function test(name, fn) {
+  return Promise.resolve()
+    .then(fn)
+    .then(() => { passed++; console.log('  ✓', name); })
+    .catch(e => { failed++; console.error('  ✗', name, '—', e.message); });
+}
+
+// ---------- 中国象棋 ----------
+function testXiangqi() {
+  const E = require('../server/games/xiangqi').engine;
+  const b = E.initialBoard();
+  assert.strictEqual(E.legalMoves(b, 'r').length, 44, '初始红方 44 步');
+  assert.strictEqual(E.legalMoves(b, 'b').length, 44, '初始黑方 44 步');
+  const t0 = Date.now();
+  const m = E.bestMove(b, 'r', 2);
+  assert(m, 'AI 能走出棋');
+  assert(Date.now() - t0 < 3000, 'AI 深度2 应在 3s 内');
+  // 车直吃测试：清空第 0 列后车可从 (5,0) 直上
+  b[5][4] = null;
+  b[5][0] = 'R';
+  b[3][0] = null; // 清掉挡路的黑卒
+  const moves = E.legalMoves(b, 'r').filter(m2 => m2.fr === 5 && m2.fc === 0);
+  assert(moves.some(m2 => m2.tr === 0 && m2.tc === 0), '车可直达 (0,0)');
+  assert(moves.some(m2 => m2.tr === 4 && m2.tc === 0), '车可经过 (4,0)');
+  return Promise.resolve();
+}
+
+// ---------- 国际象棋 ----------
+function testChess() {
+  const E = require('../server/games/chess').engine;
+  const s = E.newState();
+  assert.strictEqual(E.legalMoves(s, 'w').length, 20, '白方初始 20 步');
+  const m = E.bestMove(s, 2);
+  assert(m, 'AI 能走棋');
+  // Fool's mate 将死
+  let cur = s;
+  [{ fr: 6, fc: 5, tr: 5, tc: 5 }, { fr: 1, fc: 4, tr: 3, tc: 4 },
+   { fr: 6, fc: 6, tr: 4, tc: 6 }, { fr: 0, fc: 3, tr: 4, tc: 7 }].forEach(mv => {
+    const legal = E.legalMoves(cur, cur.turn).find(x =>
+      x.fr === mv.fr && x.fc === mv.fc && x.tr === mv.tr && x.tc === mv.tc);
+    assert(legal, '杀棋步合法');
+    cur = E.applyMove(cur, legal);
+  });
+  assert(E.inCheck(cur, 'w') && E.legalMoves(cur, 'w').length === 0, '四步杀将死成立');
+  return Promise.resolve();
+}
+
+// ---------- 斗地主 ----------
+function testDoudizhu() {
+  const L = require('../server/games/doudizhu').logic;
+  const C = (r, s) => ({ r: r, s: s === undefined ? 0 : s });
+  assert.strictEqual(L.parseCombo([C(11)]).type, 'single');
+  assert.strictEqual(L.parseCombo([C(10), C(10, 1)]).type, 'pair');
+  assert.strictEqual(L.parseCombo([C(2), C(2, 1), C(2, 2)]).type, 'trio');
+  assert.strictEqual(L.parseCombo([C(2), C(2, 1), C(2, 2), C(2, 3)]).type, 'bomb');
+  assert.strictEqual(L.parseCombo([C(13), C(14)]).type, 'rocket');
+  assert.strictEqual(L.parseCombo([C(0), C(1), C(2), C(3), C(4)]).type, 'straight');
+  assert.strictEqual(L.parseCombo([C(12), C(0), C(1), C(2), C(3)]), null, '2 不能进顺子');
+  assert.strictEqual(L.canBeat(L.parseCombo([C(10), C(10), C(10), C(10)]), L.parseCombo([C(13), C(14)])), false, '炸弹不压王炸');
+  // AI 快速对局
+  const M = require('../server/games/doudizhu');
+  return new Promise((resolve, reject) => {
+    const players = [0, 1, 2].map(i => ({ seat: i, name: 'B' + i, isBot: true, conn: null }));
+    const ctx = {
+      room: { score: {} }, players: () => players.slice(),
+      sendTo: () => {}, broadcast: () => {}, broadcastOthers: () => {}, finishRound: () => {},
+      hostSeat: () => 0, endGame: () => { done = true; }, destroyRoom: () => {},
+    };
+    let done = false;
+    const inst = new M.Room(ctx);
+    inst.schedule = (fn) => setTimeout(fn, 1);
+    inst.start();
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (inst.over) { clearInterval(iv); resolve(); }
+      else if (Date.now() - t0 > 5000) { clearInterval(iv); reject(new Error('AI 斗地主 5s 未结束')); }
+    }, 20);
+  });
+}
+
+// ---------- 7王523 ----------
+function testQ7w523() {
+  const L = require('../server/games/q7w523').logic;
+  const C = (r, s) => ({ r: r, s: s === undefined ? 0 : s });
+  // 权力序：7 > 王 > 5 > 2 > 3 > A > K > Q > J > 10 > 9 > 8 > 6 > 4
+  assert.strictEqual(L.POW[4], 13, '7 最大');
+  assert.strictEqual(L.POW[13], 12, '王第二');
+  assert.strictEqual(L.POW[2], 11, '5 第三');
+  assert.strictEqual(L.POW[12], 10, '2 第四');
+  assert.strictEqual(L.POW[0], 9, '3 第五');
+  assert.strictEqual(L.POW[11], 8, 'A 第六');
+  assert(L.POW[11] > L.POW[10], 'A > K');
+  assert(L.POW[1] === 0, '4 最小');
+  // AI 快速对局（4人）
+  const M = require('../server/games/q7w523');
+  return new Promise((resolve, reject) => {
+    const players = [0, 1, 2, 3].map(i => ({ seat: i, name: 'B' + i, isBot: true, conn: null }));
+    const ctx = {
+      room: { score: {} }, players: () => players.slice(),
+      sendTo: () => {}, broadcast: () => {}, broadcastOthers: () => {}, finishRound: () => {},
+      hostSeat: () => 0, endGame: () => { done = true; }, destroyRoom: () => {},
+    };
+    let done = false;
+    const inst = new M.Room(ctx);
+    inst.schedule = (fn) => setTimeout(fn, 1);
+    inst.start();
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (inst.over) { clearInterval(iv); resolve(); }
+      else if (Date.now() - t0 > 5000) { clearInterval(iv); reject(new Error('AI 7王523 5s 未结束')); }
+    }, 20);
+  });
+}
+
+// ---------- 联机流程 ----------
+async function testLobby() {
+  const a = new WsClient(BASE);
+  await a.connect();
+  a.send({ t: 'hello', name: '测试甲' });
+  const h = await a.wait('hello', 4000);
+  assert.strictEqual(h.games.length, 13, '13 个游戏注册');
+  assert(h.rooms !== undefined, '房间列表');
+  assert.strictEqual(h.account, null, '游客没有账号');
+  a.send({ t: 'create', game: 'xiangqi' });
+  assert.strictEqual((await a.wait('error')).code, 'LOGIN_REQUIRED');
+  a.close();
+}
+
+async function register(client, prefix) {
+  const name = prefix + crypto.randomBytes(4).toString('hex');
+  const password = crypto.randomBytes(12).toString('hex');
+  const result = await client.request('POST', '/api/register', { name, password });
+  assert.strictEqual(result.status, 200);
+  return { name, password };
+}
+
+async function testRoomFlow() {
+  const a = new WsClient(BASE);
+  const b = new WsClient(BASE);
+  await register(a, '甲'); await register(b, '乙');
+  await a.connect(); await b.connect();
+  a.send({ t: 'hello', name: '甲' }); await a.wait('hello');
+  b.send({ t: 'hello', name: '乙' }); await b.wait('hello');
+  // 象棋房：满 2 人自动开局
+  a.send({ t: 'create', game: 'xiangqi' });
+  const j = await a.wait('joined');
+  b.send({ t: 'join', roomId: j.id });
+  await b.wait('room');
+  a.drain();
+  a.send({ t: 'start' });
+  const ru = await a.wait('room');
+  assert(ru.started === true, '象棋开局');
+  assert(ru.players.length === 2, '2 名玩家');
+  // 游戏消息
+  a.send({ t: 'action', d: { getMoves: { r: 9, c: 1 } } });
+  const gm = await a.wait('Gmoves');
+  assert(gm.moves.length >= 2, '马能拿到合法走法');
+  // 斗地主：1 人自动补 2 机器人
+  a.send({ t: 'leave' }); await a.wait('left');
+  b.send({ t: 'leave' }); await b.wait('left');
+  a.send({ t: 'create', game: 'doudizhu' });
+  await a.wait('joined');
+  a.drain();
+  a.send({ t: 'start' });
+  const ru2 = await a.wait('room');
+  assert(ru2.started && ru2.players.length === 3, '斗地主自动补满 3 人');
+  // 坦克：1 人补 3 机器人
+  a.send({ t: 'leave' }); await a.wait('left');
+  a.send({ t: 'create', game: 'tank' });
+  await a.wait('joined');
+  a.drain();
+  a.send({ t: 'start' });
+  const ru3 = await a.wait('room');
+  assert(ru3.started && ru3.players.length === 4, '坦克自动补满 4 人');
+  a.send({ t: 'action', d: { move: 0, fire: true } });
+  a.close(); b.close();
+}
+
+async function testAccountPoints() {
+  const a = new WsClient(BASE);
+  const b = new WsClient(BASE);
+  const restored = new WsClient(BASE);
+  try {
+    await register(a, '白');
+    const black = await register(b, '黑');
+    await a.connect(); await b.connect();
+    a.send({ t: 'hello' }); await a.wait('hello');
+    b.send({ t: 'hello', name: '不能冒充' });
+    assert.strictEqual((await b.wait('hello')).account.name, black.name);
+    a.send({ t: 'create', game: 'chess' });
+    const room = await a.wait('joined');
+    b.send({ t: 'join', roomId: room.id, game: 'chess' });
+    assert.strictEqual((await b.wait('room')).yourSeat, 1);
+    a.drain();
+    a.send({ t: 'start' });
+    assert.strictEqual((await a.wait('room')).started, true);
+    await a.wait('Gstate'); await b.wait('Gstate');
+    const moves = [
+      [a, { fr: 6, fc: 5, tr: 5, tc: 5 }],
+      [b, { fr: 1, fc: 4, tr: 3, tc: 4 }],
+      [a, { fr: 6, fc: 6, tr: 4, tc: 6 }],
+      [b, { fr: 0, fc: 3, tr: 4, tc: 7 }],
+    ];
+    for (const [player, move] of moves) {
+      player.send({ t: 'action', d: { move } });
+      await a.wait('Gstate'); await b.wait('Gstate');
+    }
+    assert.strictEqual((await a.wait('Gover')).winner, 'b');
+    assert.deepStrictEqual(await b.wait('points'), { t: 'points', points: 1, gained: 1 });
+    assert.strictEqual((await a.request('GET', '/api/session')).body.account.points, 0);
+    assert((await b.request('GET', '/api/leaderboard')).body.leaders.some(player => player.name === black.name && player.points === 1));
+    const login = await restored.request('POST', '/api/login', black);
+    assert.deepStrictEqual(login.body.account, { name: black.name, points: 1 });
+    await restored.connect();
+    restored.send({ t: 'hello', rejoinRoom: room.id });
+    await restored.wait('hello');
+    assert.strictEqual((await restored.wait('room')).yourSeat, 1);
+    assert.strictEqual((await restored.request('POST', '/api/logout')).status, 200);
+    assert.strictEqual((await restored.request('GET', '/api/session')).body.account, null);
+  } finally {
+    a.close(); b.close(); restored.close();
+  }
+}
+
+async function testNewGames() {
+  const clients = Array.from({ length: 4 }, () => new WsClient(BASE));
+  const [host, guest] = clients;
+  try {
+    await Promise.all(clients.map(async client => {
+      await register(client, '新');
+      await client.connect();
+      client.send({ t: 'hello' });
+      await client.wait('hello');
+    }));
+
+    let currentGame;
+    async function waitRoom(client, id) {
+      while ((await client.wait('room')).id !== id) {}
+    }
+    async function create(game, count) {
+      currentGame = game;
+      host.send({ t: 'create', game });
+      const room = await host.wait('joined');
+      for (const client of clients.slice(1, count)) {
+        client.drain();
+        client.send({ t: 'join', roomId: room.id, game });
+        await waitRoom(client, room.id);
+      }
+      return room;
+    }
+    const states = count => Promise.all(clients.slice(0, count).map(async client => {
+      let state = await client.wait('Gstate');
+      while (state.game !== currentGame) state = await client.wait('Gstate');
+      return state;
+    }));
+
+    await create('gomoku', 2);
+    host.send({ t: 'start' });
+    await states(2);
+    for (let turn = 0; turn < 9; turn++) {
+      const to = Math.floor(turn / 2) + (turn % 2 ? 15 : 0);
+      clients[turn % 2].send({ t: 'action', d: { to } });
+      await states(2);
+    }
+    assert.strictEqual((await host.wait('Gover')).winner, 0);
+    assert.strictEqual((await host.wait('points')).gained, 1);
+
+    await create('junqi', 2);
+    host.send({ t: 'start' });
+    const [junqi, opponent] = await states(2);
+    assert(junqi.setup);
+    assert.strictEqual(junqi.board.filter(piece => piece && piece.side === 1 && piece.label === '?').length, 25);
+    assert.strictEqual(opponent.board.filter(piece => piece && piece.side === 0 && piece.label === '?').length, 25);
+    host.send({ t: 'action', d: { ready: true } });
+    await states(2);
+    guest.send({ t: 'action', d: { ready: true } });
+    const [ready] = await states(2);
+    assert(!ready.setup && ready.moves.length);
+
+    host.drain();
+    await create('uno', 2);
+    host.send({ t: 'start' });
+    const [uno, privateHand] = await states(2);
+    assert.strictEqual(uno.game, 'uno');
+    assert.strictEqual(uno.players.length, 2);
+    assert.strictEqual(uno.hand.length, 7);
+    assert(!uno.hand.some(card => privateHand.hand.some(other => other.id === card.id)));
+    assert(!uno.players.some(player => 'hand' in player));
+
+    host.drain();
+    await create('jungle', 2);
+    host.send({ t: 'start' });
+    const [jungle] = await states(2);
+    assert.strictEqual(jungle.board.length, 63);
+    host.send({ t: 'action', d: jungle.moves[0] });
+    assert.strictEqual((await states(2))[0].turn, 1);
+
+    host.drain();
+    const undercover = await create('undercover', 1);
+    host.send({ t: 'addBot' });
+    assert.match((await host.wait('error')).msg, /真人/);
+    host.send({ t: 'start' });
+    assert.match((await host.wait('error')).msg, /4/);
+    for (const client of clients.slice(1)) {
+      client.drain();
+      client.send({ t: 'join', roomId: undercover.id, game: 'undercover' });
+      await waitRoom(client, undercover.id);
+    }
+    const before = await Promise.all(clients.map(client => client.request('GET', '/api/session')));
+    host.send({ t: 'start' });
+    let round = await states(4);
+    assert(round.every(state => state.revealed === null));
+    const spy = round.findIndex(state => round.filter(other => other.word === state.word).length === 1);
+    assert(spy >= 0);
+    for (let turn = 0; turn < 4; turn++) {
+      clients[round[0].speaker].send({ t: 'action', d: { clue: '经常见到', round: 1 } });
+      round = await states(4);
+    }
+    assert(round.every(state => state.phase === 'vote'));
+    for (let voter = 0; voter < 4; voter++) {
+      clients[voter].send({ t: 'action', d: { vote: voter === spy ? (spy + 1) % 4 : spy, round: 1, ballot: 1 } });
+      round = await states(4);
+    }
+    assert.deepStrictEqual(round[0].revealed.spies, [spy]);
+    assert.strictEqual((await host.wait('Gover')).winner, 'civilian');
+    const after = await Promise.all(clients.map(client => client.request('GET', '/api/session')));
+    after.forEach((result, index) => {
+      assert.strictEqual(result.body.account.points, before[index].body.account.points + Number(index !== spy));
+    });
+  } finally {
+    for (const client of clients) client.close();
+  }
+}
+
+async function testDrawGuess() {
+  const clients = Array.from({ length: 3 }, () => new WsClient(BASE));
+  const connections = clients.slice();
+  const [host] = clients;
+  const allStates = () => Promise.all(clients.map(client => client.wait('Gstate')));
+  try {
+    await Promise.all(clients.map(async client => {
+      await register(client, '画');
+      await client.connect();
+      client.send({ t: 'hello' });
+      await client.wait('hello');
+    }));
+    host.send({ t: 'create', game: 'drawguess' });
+    const roomId = (await host.wait('joined')).id;
+    host.send({ t: 'start' });
+    assert((await host.wait('error')).msg.includes('3'));
+    for (const client of clients.slice(1)) {
+      client.send({ t: 'join', roomId, game: 'drawguess' });
+      await client.wait('room');
+    }
+    host.send({ t: 'start' });
+    let states = await allStates();
+    const order = new Set();
+    for (let round = 1; round <= 3; round++) {
+      const drawer = states[0].drawer;
+      const word = states[drawer].word;
+      assert(word && states.every((state, seat) => state.round === round && (seat === drawer || state.word === null)));
+      order.add(drawer);
+      const guessers = clients.map((_, seat) => seat).filter(seat => seat !== drawer);
+
+      if (round === 1) {
+        const ink = [[1, 1, 50, 100, 550, 600]];
+        const [first, second] = guessers;
+        clients[first].send({ t: 'action', d: { round, ink: [[2, 0, 5, 100, 5, 100]] } });
+        clients[first].send({ t: 'hello' });
+        await clients[first].wait('hello');
+        clients[drawer].send({ t: 'action', d: { round, ink } });
+        const live = await clients[second].wait('Gink');
+        assert.deepStrictEqual(live.ink, ink);
+
+        const rejoined = new WsClient(BASE);
+        rejoined.cookie = clients[first].cookie;
+        connections.push(rejoined);
+        await rejoined.connect();
+        clients[first] = rejoined;
+        rejoined.send({ t: 'hello', rejoinRoom: roomId });
+        await rejoined.wait('hello');
+        states = await allStates();
+        assert.strictEqual(states[first].word, null);
+        assert.deepStrictEqual((await rejoined.wait('Gcanvas')).ink, ink);
+
+        clients[drawer].send({ t: 'action', d: { round, clear: true } });
+        assert.strictEqual((await rejoined.wait('Gclear')).round, round);
+        const wrong = '这是一幅画';
+        clients[first].send({ t: 'action', d: { round, guess: wrong } });
+        states = await allStates();
+        assert.strictEqual(states[second].feed[0].text, wrong);
+        await new Promise(resolve => setTimeout(resolve, 675));
+      }
+
+      const drawerScore = states[0].players.find(player => player.seat === drawer).score;
+      clients[guessers[0]].send({ t: 'action', d: { round, guess: word } });
+      states = await allStates();
+      assert.strictEqual(states[guessers[1]].word, null);
+      assert.strictEqual(states[0].feed[states[0].feed.length - 1].text, undefined);
+      clients[guessers[1]].send({ t: 'action', d: { round, guess: word } });
+      states = await allStates();
+      assert(states.every(state => state.phase === 'reveal' && state.word === word));
+      assert.strictEqual(states[0].players.find(player => player.seat === drawer).score, drawerScore + 60);
+      if (round < 3) states = await allStates();
+    }
+    assert.strictEqual(order.size, 3);
+    const best = Math.max(...states[0].players.map(player => player.score));
+    const winners = states[0].players.filter(player => player.score === best).map(player => player.seat).sort();
+    assert.deepStrictEqual((await clients[0].wait('Gover')).winners.sort(), winners);
+    for (const [seat, client] of clients.entries()) {
+      assert.strictEqual((await client.request('GET', '/api/session')).body.account.points, Number(winners.includes(seat)));
+    }
+  } finally {
+    connections.forEach(client => client.close());
+  }
+}
+
+async function testDrawRelay() {
+  const clients = Array.from({ length: 3 }, () => new WsClient(BASE));
+  const connections = clients.slice();
+  const states = () => Promise.all(clients.map(client => client.wait('Gstate')));
+  try {
+    await Promise.all(clients.map(async client => {
+      await register(client, '接');
+      await client.connect();
+      client.send({ t: 'hello' });
+      await client.wait('hello');
+    }));
+    clients[0].send({ t: 'create', game: 'drawrelay' });
+    const roomId = (await clients[0].wait('joined')).id;
+    for (const guest of clients.slice(1)) {
+      guest.send({ t: 'join', roomId, game: 'drawrelay' });
+      await guest.wait('room');
+    }
+    clients[0].send({ t: 'start' });
+    let current = await states();
+    assert(current.every(state => state.phase === 'choose' && state.choices.length === 3));
+    assert.strictEqual(new Set(current.flatMap(state => state.choices)).size, 9);
+    const words = current.map(state => state.choices[1]);
+    async function action(seat, data) {
+      clients[seat].send({ t: 'action', d: { revision: current[seat].revision, ...data } });
+      current = await states();
+    }
+    for (const seat of clients.keys()) await action(seat, { choice: words[seat] });
+    assert.deepStrictEqual(current.map(state => state.prompt), words);
+    const drawings = clients.map((_, seat) => [[seat, 1, 100, 100, 200 + seat, 200]]);
+    clients[1].send({ t: 'action', d: { revision: current[1].revision, ink: drawings[1] } });
+    clients[1].send({ t: 'hello' });
+    await clients[1].wait('hello');
+    const returning = new WsClient(BASE);
+    returning.cookie = clients[1].cookie;
+    connections.push(returning);
+    await returning.connect();
+    clients[1] = returning;
+    returning.send({ t: 'hello', rejoinRoom: roomId });
+    await returning.wait('hello');
+    current = await states();
+    assert.deepStrictEqual((await returning.wait('Gcanvas')).ink, drawings[1]);
+    for (const seat of clients.keys()) {
+      if (seat !== 1) clients[seat].send({ t: 'action', d: { revision: current[seat].revision, ink: drawings[seat] } });
+      await action(seat, { submit: true });
+    }
+    assert(current.every(state => state.phase === 'describe' && !state.prompt && !state.choices));
+    const sources = await Promise.all(clients.map(client => client.wait('Gsource')));
+    const origins = sources.map(source => drawings.findIndex(ink => ink[0][4] === source.ink[0][4]));
+    assert.strictEqual(new Set(origins).size, 3);
+    assert(origins.every((origin, seat) => origin !== seat));
+    for (const seat of clients.keys()) await action(seat, { text: '描述第 ' + origins[seat] + ' 张画' });
+    assert(current.every(state => state.phase === 'draw' && state.step === 3));
+    assert.strictEqual(new Set(current.map(state => state.prompt)).size, 3);
+    for (const seat of clients.keys()) {
+      assert.notStrictEqual(current[seat].prompt, '描述第 ' + seat + ' 张画');
+      clients[seat].send({ t: 'action', d: { revision: current[seat].revision, ink: drawings[seat] } });
+      await action(seat, { submit: true });
+    }
+    const viewed = [];
+    for (let index = 0; index < 3; index++) {
+      assert(current.every(state => state.phase === 'review' && state.chainIndex === index));
+      const chain = (await Promise.all(clients.map(client => client.wait('Gchain'))))[0];
+      assert.strictEqual(chain.index, index);
+      assert.deepStrictEqual(chain.entries.map(entry => entry.type), ['drawing', 'description', 'drawing']);
+      assert.strictEqual(new Set(chain.entries.map(entry => entry.seat)).size, 3);
+      assert.strictEqual(chain.word, words[chain.entries[0].seat]);
+      assert.strictEqual(chain.entries[1].text, '描述第 ' + chain.entries[0].seat + ' 张画');
+      viewed.push(chain);
+      await action(0, { next: true });
+    }
+    assert(current.every(state => state.phase === 'vote'));
+    clients[0].send({ t: 'action', d: { revision: current[0].revision, view: 0 } });
+    assert.strictEqual((await clients[0].wait('Gchain')).word, viewed[0].word);
+    const winner = viewed[0].entries[0];
+    const voters = [0, 1, 2].filter(seat => seat !== winner.seat);
+    clients[winner.seat].send({ t: 'action', d: { revision: current[winner.seat].revision, like: winner.id, liked: true } });
+    await action(voters[0], { like: winner.id, liked: true });
+    assert.strictEqual(current[0].artworks.find(art => art.id === winner.id).likes, 1);
+    await action(voters[0], { like: winner.id, liked: false });
+    assert.strictEqual(current[0].artworks.find(art => art.id === winner.id).likes, 0);
+    await action(voters[0], { like: winner.id, liked: true });
+    clients[voters[0]].send({ t: 'action', d: { revision: current[voters[0]].revision, like: winner.id, liked: true } });
+    await action(voters[1], { like: winner.id, liked: true });
+    assert.strictEqual(current[0].artworks.find(art => art.id === winner.id).likes, 2);
+    assert.deepStrictEqual((await clients[0].wait('Gover', 33000)).winners, [winner.seat]);
+    for (const seat of clients.keys()) {
+      const { body } = await clients[seat].request('GET', '/api/session');
+      assert.strictEqual(body.account.points, Number(seat === winner.seat));
+    }
+  } finally {
+    connections.forEach(client => client.close());
+  }
+}
+
+async function main() {
+  console.log('== 引擎测试 ==');
+  await test('中国象棋引擎', testXiangqi);
+  await test('国际象棋引擎', testChess);
+  await test('斗地主引擎+AI', testDoudizhu);
+  await test('7王523引擎+AI', testQ7w523);
+  console.log('== 联机测试 ==');
+  await test('大厅握手', testLobby);
+  await test('房间流程（创建/加入/补机器人/开局）', testRoomFlow);
+  await test('账号、国际象棋胜场积分、积分榜与重连', testAccountPoints);
+  await test('五个新增游戏的房间、私密状态与胜场结算', testNewGames);
+  await test('你画我猜的私密题目、画板重连、轮换与积分结算', testDrawGuess);
+  await test('画画接龙的图文传递、回放点赞与胜场结算', testDrawRelay);
+  console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch(e => { console.error('测试异常:', e); process.exit(1); });

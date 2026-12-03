@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画画接龙 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=13">
+<link rel="stylesheet" href="/css/matches.css">
+<link rel="stylesheet" href="/css/drawguess.css">
+<link rel="stylesheet" href="/css/drawrelay.css">
+</head>
+<body>
+<main class="game-wrap new-match draw-match">
+  <div class="game-head">
+    <h2>画画接龙</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <section id="game-area" style="display:none">
+    <div class="match-heading">
+      <p class="statusbar" id="relay-status" role="status"></p>
+      <span class="draw-clock" id="relay-clock" aria-label="剩余秒数"></span>
+      <button class="mini" id="relay-leave" type="button">退出对局</button>
+    </div>
+    <ul class="match-players" id="relay-players" aria-label="玩家进度"></ul>
+    <div id="relay-choose" hidden>
+      <h3>选一个词作为你的第一棒</h3>
+      <div class="relay-choices" id="relay-choices"></div>
+    </div>
+    <div id="relay-work" hidden>
+      <div class="draw-prompt" id="relay-prompt"></div>
+      <canvas id="draw-canvas" width="800" height="500" aria-label="接龙画板"></canvas>
+      <div class="relay-empty" id="relay-empty" hidden>上一棒没有留下画。</div>
+      <div class="draw-tools" id="relay-tools" hidden>
+        <div id="draw-colors" aria-label="画笔颜色"></div>
+        <label>粗细
+          <select id="relay-size">
+            <option value="0">细</option>
+            <option value="1" selected>中</option>
+            <option value="2">粗</option>
+          </select>
+        </label>
+        <button id="relay-eraser" type="button" class="mini" aria-pressed="false">橡皮</button>
+        <button id="relay-clear" type="button" class="mini">清屏</button>
+        <button id="relay-submit" type="button" class="primary">提交画作</button>
+      </div>
+      <form id="relay-describe" class="draw-guess-form" hidden>
+        <label for="relay-text" class="visually-hidden">写一句话描述</label>
+        <input id="relay-text" maxlength="100" autocomplete="off" placeholder="写一句话描述这张画" required>
+        <button class="primary" type="submit">提交描述</button>
+      </form>
+    </div>
+    <div id="relay-gallery" hidden>
+      <div class="relay-gallery-head">
+        <div>
+          <h3 id="relay-title"></h3>
+          <p id="relay-vote-tip">给你喜欢的画点个赞。</p>
+        </div>
+        <div class="match-controls">
+          <button class="mini" id="relay-previous" type="button" hidden>上一条</button>
+          <button class="mini" id="relay-next" type="button" hidden>下一条</button>
+          <button class="primary" id="relay-advance" type="button" hidden>播放下一条</button>
+        </div>
+      </div>
+      <ol id="relay-entries" class="relay-entries"></ol>
+    </div>
+  </section>
+
+  <div id="over-modal" class="modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="over-title">
+    <div class="panel-card">
+      <h3 id="over-title">本局结束</h3>
+      <p id="over-msg"></p>
+      <div class="match-controls">
+        <button class="primary" id="relay-replay" type="button">回房间再玩一局</button>
+        <a class="button-link" href="/">返回大厅</a>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/draw-board.js"></script>
+<script src="/js/drawrelay.js"></script>
+</body>
+</html>

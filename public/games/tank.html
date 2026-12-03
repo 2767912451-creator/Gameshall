@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>坦克大战 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=14">
+<style>
+  .help-tip { font-size: 12px; color: #95a5a6; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="game-wrap">
+  <div class="game-head">
+    <h2>🚜 坦克大战（PvP）</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <div class="help-tip">操作：方向键 / WASD 移动 · 空格 开火 · 手机端可用下方虚拟按键 · 先到 5 杀获胜（不足4人自动补机器人）</div>
+    <div class="game-cols">
+      <div>
+        <canvas id="board" class="game-canvas" width="704" height="512"></canvas>
+        <div class="touch-pad" id="touch-pad" aria-label="触控操作">
+          <div class="dpad">
+            <span class="spacer"></span>
+            <button type="button" class="pad-btn" data-dir="0" aria-label="上">▲</button>
+            <span class="spacer"></span>
+            <button type="button" class="pad-btn" data-dir="3" aria-label="左">◀</button>
+            <span class="spacer"></span>
+            <button type="button" class="pad-btn" data-dir="1" aria-label="右">▶</button>
+            <span class="spacer"></span>
+            <button type="button" class="pad-btn" data-dir="2" aria-label="下">▼</button>
+            <span class="spacer"></span>
+          </div>
+          <button type="button" class="pad-action" id="touch-fire">🔥 开火</button>
+        </div>
+      </div>
+      <div class="side-panel">
+        <div class="log-box" id="score-board"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;color:#bdc3c7"></p>
+      <button class="primary" onclick="location.reload()">再来一局（回房间）</button>
+      <button onclick="location.href='/'">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/tank.js?v=10"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>军棋 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=11">
+<link rel="stylesheet" href="/css/matches.css">
+</head>
+<body>
+<main class="game-wrap new-match" data-match="junqi">
+  <div class="game-head">
+    <h2>军棋</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+  <section id="game-area" style="display:none">
+    <div class="match-heading">
+      <p class="statusbar" id="match-status" role="status"></p>
+      <button class="mini" id="match-leave" type="button">退出对局</button>
+    </div>
+    <ul id="match-players" class="match-players" aria-label="玩家"></ul>
+    <div class="new-match-board" id="match-board" aria-label="棋盘"></div>
+    <div class="match-controls" id="match-controls"></div>
+    <p class="match-rules">布阵时点击两枚己方棋子交换。工兵可沿铁路转弯，夺取敌方军旗即获胜。</p>
+  </section>
+  <div id="over-modal" class="modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="over-title">
+    <div class="panel-card">
+      <h3 id="over-title">本局结束</h3>
+      <p id="over-msg"></p>
+      <div class="match-controls">
+        <button class="primary" id="match-replay" type="button">回房间再玩一局</button>
+        <a class="button-link" href="/">返回大厅</a>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/matches.js"></script>
+</body>
+</html>

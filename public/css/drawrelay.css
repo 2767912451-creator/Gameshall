@@ -1,0 +1,39 @@
+#relay-choose, #relay-work { width: min(100%, 800px); margin-inline: auto; }
+#relay-choose { text-align: center; padding: 24px 5px; }
+.relay-choices {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px;
+}
+.relay-choices button {
+  min-height: 90px; border-radius: 14px; overflow-wrap: anywhere;
+  background: var(--hero-bg); color: var(--hero-ink); font-size: 1.2rem;
+}
+.relay-choices button[aria-pressed="true"] { border: 2px solid var(--accent); opacity: 1; }
+#relay-prompt { display: block; min-height: 0; padding: 9px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#relay-submit { margin-left: auto; }
+.relay-empty {
+  min-height: 100px; display: grid; place-items: center; padding: 15px;
+  border-radius: 10px; background: var(--soft); color: var(--muted); text-align: center;
+}
+.relay-gallery-head {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  padding-bottom: 9px; border-bottom: 1px solid var(--line); margin-bottom: 12px;
+}
+.relay-gallery-head .match-controls { margin: 0; }
+.relay-gallery-head p { color: var(--muted); font-size: .86rem; margin-top: 5px; }
+.relay-entries {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px;
+  list-style: none;
+}
+.relay-entry {
+  display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--soft);
+}
+.relay-entry h4 { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.relay-entry p { min-height: 48px; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--ink); }
+.relay-entry canvas { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 8px; background: white; }
+.relay-entry button { justify-self: start; }
+.relay-entry button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+@media (max-width: 455px) {
+  .relay-choices { grid-template-columns: 1fr; }
+  .relay-choices button { min-height: 46px; }
+}

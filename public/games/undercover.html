@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>谁是卧底 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=11">
+<link rel="stylesheet" href="/css/matches.css">
+</head>
+<body>
+<main class="game-wrap new-match" data-match="undercover">
+  <div class="game-head">
+    <h2>谁是卧底</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+  <section id="game-area" style="display:none">
+    <div class="match-heading">
+      <p class="statusbar" id="match-status" role="status"></p>
+      <button class="mini" id="match-leave" type="button">退出对局</button>
+    </div>
+    <ul id="match-players" class="match-players" aria-label="玩家"></ul>
+    <div class="clue-word"><span>你的词</span><strong id="clue-word"></strong></div>
+    <div class="clue-columns">
+      <div class="clue-pane">
+        <h3>本轮描述</h3>
+        <ol id="clue-list" class="clue-list"></ol>
+        <form id="clue-form" class="clue-form" hidden>
+          <label for="clue-text">写一句描述</label>
+          <div><input id="clue-text" maxlength="80" required autocomplete="off"><button class="primary">发送</button></div>
+        </form>
+      </div>
+      <div class="clue-pane">
+        <h3>投票</h3>
+        <p id="vote-progress"></p>
+        <div id="vote-choices" class="match-controls"></div>
+        <ol id="vote-history" class="clue-list"></ol>
+      </div>
+    </div>
+    <p class="match-rules">每人依次文字描述词语，然后投票。最高票平票时复投。卧底与平民人数相等时，卧底获胜。</p>
+  </section>
+  <div id="over-modal" class="modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="over-title">
+    <div class="panel-card">
+      <h3 id="over-title">本局结束</h3>
+      <p id="over-msg"></p>
+      <div class="match-controls">
+        <button class="primary" id="match-replay" type="button">回房间再玩一局</button>
+        <a class="button-link" href="/">返回大厅</a>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/matches.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>国际象棋 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=11">
+</head>
+<body>
+<div class="game-wrap">
+  <div class="game-head">
+    <h2>♛ 国际象棋</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <div class="game-cols">
+      <canvas id="board" class="game-canvas" width="520" height="520"></canvas>
+      <div class="side-panel">
+        <button id="resign" class="danger">认输</button>
+        <div class="log-box" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;color:#bdc3c7"></p>
+      <button class="primary" onclick="location.reload()">再来一局（回房间）</button>
+      <button onclick="location.href='/'">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/chess.js?v=10"></script>
+</body>
+</html>

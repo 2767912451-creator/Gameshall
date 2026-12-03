@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>你画我猜 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=12">
+<link rel="stylesheet" href="/css/matches.css">
+<link rel="stylesheet" href="/css/drawguess.css">
+</head>
+<body>
+<main class="game-wrap new-match draw-match">
+  <div class="game-head">
+    <h2>你画我猜</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+  <section id="game-area" style="display:none">
+    <div class="match-heading">
+      <p class="statusbar" id="draw-status" role="status"></p>
+      <span class="draw-clock" id="draw-clock" aria-label="剩余秒数"></span>
+      <button class="mini" id="draw-leave" type="button">退出对局</button>
+    </div>
+    <div class="draw-layout">
+      <div class="draw-main">
+        <div class="draw-prompt">
+          <span id="draw-hint"></span>
+          <strong id="draw-word" hidden></strong>
+        </div>
+        <canvas id="draw-canvas" width="800" height="500" aria-label="同步画板"></canvas>
+        <div class="draw-tools" id="draw-tools" hidden>
+          <div id="draw-colors" aria-label="画笔颜色"></div>
+          <label>粗细
+            <select id="draw-size">
+              <option value="0">细</option>
+              <option value="1" selected>中</option>
+              <option value="2">粗</option>
+            </select>
+          </label>
+          <button id="draw-eraser" type="button" class="mini" aria-pressed="false">橡皮</button>
+          <button id="draw-clear" type="button" class="mini">清屏</button>
+        </div>
+        <form id="draw-guess-form" class="draw-guess-form" hidden>
+          <label for="draw-guess" class="visually-hidden">输入猜词</label>
+          <input id="draw-guess" maxlength="32" autocomplete="off" placeholder="输入你猜的词" required>
+          <button class="primary" type="submit">猜词</button>
+        </form>
+      </div>
+      <aside class="draw-sidebar">
+        <div class="draw-panel">
+          <h3>本局积分</h3>
+          <ul id="draw-players" class="draw-list"></ul>
+        </div>
+        <div class="draw-panel">
+          <h3>本轮竞猜</h3>
+          <ol id="draw-feed" class="draw-list" aria-live="polite"></ol>
+        </div>
+      </aside>
+    </div>
+  </section>
+  <div id="over-modal" class="modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="over-title">
+    <div class="panel-card">
+      <h3 id="over-title">本局结束</h3>
+      <p id="over-msg"></p>
+      <div class="match-controls">
+        <button class="primary" id="draw-replay" type="button">回房间再玩一局</button>
+        <a class="button-link" href="/">返回大厅</a>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/draw-board.js"></script>
+<script src="/js/drawguess.js?v=2"></script>
+</body>
+</html>

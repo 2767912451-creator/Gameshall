@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7王523 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=11">
+<style>
+  .rules-box {
+    font-size: 12px; color: #bdc3c7; background: rgba(0,0,0,.3); border-radius: 8px;
+    padding: 8px 12px; margin-bottom: 10px; line-height: 1.7;
+  }
+  .qt-table {
+    display: flex; flex-direction: column; gap: 10px; align-items: center;
+    padding: 10px; background: rgba(0,0,0,.25); border-radius: 14px; min-height: 520px;
+  }
+</style>
+</head>
+<body>
+<div class="game-wrap">
+  <div class="game-head">
+    <h2>🎴 7王523</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="rules-box">
+      单张大小：<b>7 &gt; 王 &gt; 5 &gt; 2 &gt; 3 &gt; A &gt; K &gt; Q &gt; J &gt; 10 &gt; 9 &gt; 8 &gt; 6 &gt; 4</b>，
+      可出单张/对子/三张（同点数）；后手可出更大的同数量牌（管）或同点数（跟），也可不要；
+      一轮结束后最后出牌者先补牌到 5 张，其余人依次补牌，并由他先出；
+      <b>牌库抽完后先出完手牌者胜</b>
+    </div>
+    <div class="statusbar" id="statusbar"></div>
+    <div class="qt-table">
+      <div class="opp-row" id="opps"></div>
+      <div class="played-zone" id="table"></div>
+      <div class="dj-me">
+        <div class="my-info" id="my-info"></div>
+        <div class="op-hand" id="my-hand"></div>
+        <div class="play-buttons" id="play-buttons" style="display:none">
+          <button id="btn-pass">不要</button>
+          <button id="btn-play" class="primary">出牌</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;color:#bdc3c7"></p>
+      <button class="primary" onclick="location.reload()">再来一局（回房间）</button>
+      <button onclick="location.href='/'">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=11"></script>
+<script src="/js/cards.js?v=8"></script>
+<script src="/js/q7w523.js?v=10"></script>
+</body>
+</html>

@@ -1,0 +1,252 @@
+// 前端网络层 + 等待房间 UI（各游戏页共用）
+'use strict';
+
+const Net = (() => {
+  let ws = null;
+  let handlers = {};
+  let reconnectTimer = null;
+  let account = null;
+  let helloReceived = false;
+  let currentRoom = null; // {id, game, players, host, started}
+  let leaving = false;
+  const game = (/^\/games\/([a-z0-9]+)\.html$/.exec(location.pathname) || [])[1];
+  let roomId = game && (new URLSearchParams(location.search).get('room') || sessionStorage.getItem('gh_room'));
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(proto + '//' + location.host);
+    ws.onopen = () => send('hello');
+    ws.onmessage = (e) => {
+      let msg = null;
+      try { msg = JSON.parse(e.data); } catch (err) { return; }
+      if (!msg || !msg.t) return;
+      if (msg.t === 'hello') {
+        if (!msg.account && currentRoom) {
+          currentRoom = null;
+          fire('left', msg);
+        }
+        account = msg.account;
+        helloReceived = true;
+        fire('hello', msg);
+        if (account && roomId) send('join', { roomId, game });
+        return;
+      }
+      if (msg.t === 'room' || msg.t === 'joined') {
+        currentRoom = msg;
+        if (game) roomId = msg.id;
+        sessionStorage.setItem('gh_room', msg.id);
+      }
+      if (msg.t === 'points' && account) {
+        account = { ...account, points: msg.points };
+        if (msg.gained) toast('胜场积分 +1');
+      }
+      if (msg.t === 'left') {
+        currentRoom = null;
+        roomId = null;
+        sessionStorage.removeItem('gh_room');
+        if (game && location.search) history.replaceState(null, '', location.pathname);
+        if (leaving) {
+          location.href = '/';
+          return;
+        }
+      }
+      if (msg.code === 'LOGIN_REQUIRED' && account) {
+        ws.close();
+      }
+      if (msg.code === 'ROOM_UNAVAILABLE' && game && currentRoom) {
+        currentRoom = null;
+        fire('left', msg);
+      }
+      fire(msg.t, msg);
+    };
+    ws.onclose = () => {
+      if (leaving) { location.href = '/'; return; }
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, 1500);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  }
+
+  function refreshSession() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+    ws.onclose = null;
+    ws.onmessage = null;
+    ws.close();
+    connect();
+  }
+
+  function send(t, d) {
+    if (!ws || ws.readyState !== 1) return false;
+    ws.send(JSON.stringify({ t: t, d: d || null }));
+    return true;
+  }
+
+  function fire(type, msg) {
+    const list = handlers[type];
+    if (!list) return;
+    list.slice().forEach(fn => {
+      try { fn(msg); } catch (e) { console.error('handler ' + type + ' 出错', e); }
+    });
+  }
+
+  function on(type, fn) {
+    if (!handlers[type]) handlers[type] = [];
+    handlers[type].push(fn);
+  }
+
+  connect();
+
+  return {
+    send: send,
+    on: on,
+    account: () => account,
+    ready: () => helloReceived,
+    refreshSession,
+    room: () => currentRoom,
+    seat: () => currentRoom ? currentRoom.yourSeat : -1,
+    leave() {
+      leaving = true;
+      sessionStorage.removeItem('gh_room');
+      if (!send('leave')) location.href = '/';
+    },
+  };
+})();
+
+// 等待房间 UI：座位列表 + 房主操作（加机器人/开始/退出）
+const RoomUI = (() => {
+  let el = null;
+
+  function render() {
+    if (!el) return;
+    const r = Net.room();
+    if (r && r.started) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'flex';
+    if (!r) {
+      const next = encodeURIComponent(location.pathname + location.search);
+      el.innerHTML = !Net.ready() ? '<div class="room-card">正在连接大厅…</div>'
+        : '<div class="room-card room-empty"><h3>等待加入房间</h3><p class="room-tip">从大厅创建或加入房间，也可以打开朋友分享的邀请链接。</p>' +
+          (Net.account() ? '<a class="button-link primary" href="/">返回大厅</a>'
+            : '<a class="button-link primary" href="/?login=1&amp;next=' + next + '">登录并加入</a>') +
+          '</div>';
+      return;
+    }
+    const isHost = r.host === Net.seat();
+    const humans = r.players.filter(p => !p.isBot);
+    const minHumans = r.minHumans || 1;
+    const onlineHumans = humans.filter(p => p.online).length;
+    const canStart = onlineHumans >= minHumans && (r.allowBots !== false || onlineHumans === humans.length);
+    const canAddBot = r.allowBots !== false && r.players.length < (r.maxSeats || Infinity);
+    const fillTip = r.allowBots === false
+      ? '至少 ' + minHumans + ' 名在线真人才能开局。'
+      : '开局时会用机器人补足 ' + (r.fillTo || 2) + ' 个座位。';
+    const rows = r.players.map(p => {
+      const tag = p.isBot ? '<span class="tag bot">机器人</span>' : '';
+      const kick = (isHost && p.seat !== r.host)
+        ? '<button class="mini danger" data-kick="' + p.seat + '">移出</button>' : '';
+      return '<div class="seat-row">' +
+        '<span class="seat-name">' + escapeHtml(p.name) + tag + (p.seat === r.host ? '<span class="tag host">房主</span>' : '') + '</span>' +
+        '<span class="seat-status">' + (p.online ? '在线' : '离线') + '</span>' + kick + '</div>';
+    }).join('');
+    el.innerHTML =
+      '<div class="room-card">' +
+      '<div class="room-head"><h3>房间 <b>' + r.id + '</b></h3>' +
+      '<div class="room-head-actions">' +
+      '<button class="mini" id="room-copy">📋 复制邀请链接</button>' +
+      '<button class="mini danger" id="room-leave">退出房间</button>' +
+      '</div></div>' +
+      '<div class="room-tip">把当前页面链接或房间号 <b>' + r.id + '</b> 分享给朋友。' + fillTip + '</div>' +
+      '<div class="seat-list">' + rows + '</div>' +
+      '<div class="room-actions">' +
+      (isHost && r.allowBots !== false ? '<button id="room-addbot"' + (canAddBot ? '' : ' disabled') + '>添加机器人</button>' : '') +
+      (isHost ? '<button id="room-start" class="primary"' + (canStart ? '' : ' disabled') + '>开始游戏</button>' : '<div class="room-tip">等待房主开始…</div>') +
+      '</div></div>';
+    bind();
+  }
+
+  function copyInviteLink() {
+    const url = location.href;
+    const ok = () => toast('已复制房间邀请链接');
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(url).then(ok).catch(() => fallbackCopy(url, ok));
+    } else {
+      fallbackCopy(url, ok);
+    }
+  }
+
+  function fallbackCopy(text, onSuccess) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      onSuccess();
+    } catch (_) {
+      toast('复制失败，请手动复制地址栏链接');
+    }
+    document.body.removeChild(ta);
+  }
+
+  function bind() {
+    if (!el) return;
+    const copyBtn = document.getElementById('room-copy');
+    const addbot = document.getElementById('room-addbot');
+    const start = document.getElementById('room-start');
+    const leave = document.getElementById('room-leave');
+    if (copyBtn) copyBtn.onclick = copyInviteLink;
+    if (addbot) addbot.onclick = () => Net.send('addBot');
+    if (start) start.onclick = () => Net.send('start');
+    if (leave) leave.onclick = () => Net.leave();
+    el.querySelectorAll('[data-kick]').forEach(btn => {
+      btn.onclick = () => Net.send('removeSeat', { seat: parseInt(btn.getAttribute('data-kick'), 10) });
+    });
+  }
+
+  return {
+    mount(element) {
+      el = element;
+      render();
+      Net.on('hello', render);
+      Net.on('room', () => render());
+      Net.on('left', () => {
+        document.getElementById('game-area').style.display = 'none';
+        document.getElementById('over-modal').style.display = 'none';
+        render();
+      });
+    },
+  };
+})();
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+// 非阻塞提示（替代 alert，避免卡死页面）
+function toast(msg, isErr) {
+  let box = document.getElementById('__toast');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = '__toast';
+    box.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;' +
+      'padding:9px 18px;border-radius:8px;font-size:14px;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.4);' +
+      'transition:opacity .3s;pointer-events:none;';
+    document.body.appendChild(box);
+  }
+  box.style.background = isErr ? '#c0392b' : '#2c6e49';
+  box.textContent = String(msg == null ? '' : msg).slice(0, 80);
+  box.style.opacity = '1';
+  clearTimeout(box.__t);
+  box.__t = setTimeout(() => { box.style.opacity = '0'; }, 2200);
+}

@@ -1,0 +1,55 @@
+.draw-match { max-width: 1080px; }
+.draw-layout {
+  display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr); gap: 14px;
+}
+.draw-clock {
+  display: grid; place-items: center; min-width: 46px; min-height: 34px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--accent);
+  font-weight: 850; font-variant-numeric: tabular-nums;
+}
+.draw-clock.ending { color: #a62d49; background: #ffe5e8; }
+.draw-prompt {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 44px;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--soft); color: var(--muted); font-size: .86rem; margin-bottom: 8px;
+}
+.draw-prompt strong { color: var(--ink); letter-spacing: .04em; font-size: 1.16rem; }
+#draw-canvas {
+  display: block; width: 100%; aspect-ratio: 8 / 5; border: 1px solid var(--line);
+  border-radius: 12px; background: white; box-shadow: var(--shadow);
+}
+#draw-canvas.drawing { touch-action: none; cursor: crosshair; }
+.draw-tools {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 10px;
+  padding: 8px; border-radius: 10px; background: var(--soft); color: var(--ink); font-size: .83rem;
+}
+#draw-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.draw-swatch, .draw-swatch:hover {
+  width: 23px; height: 23px; padding: 0; border-radius: 50%; background: var(--swatch);
+  border-color: #1b182e30;
+}
+.draw-swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.draw-tools select, .draw-guess-form input {
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  color: var(--ink); padding: 5px 7px;
+}
+.draw-tools button[aria-pressed="true"]:not(.draw-swatch) { border-color: var(--accent); color: var(--accent); }
+.draw-guess-form { display: flex; gap: 8px; margin-top: 12px; }
+.draw-guess-form input { flex: 1; min-width: 0; }
+.draw-guess-form button { white-space: nowrap; }
+.draw-sidebar { display: grid; align-content: start; gap: 10px; }
+.draw-panel { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.draw-panel h3 { margin-bottom: 6px; font-size: 1rem; }
+.draw-list {
+  list-style: none; max-height: 240px; overflow: auto; overflow-wrap: anywhere;
+  color: var(--muted); font-size: .86rem;
+}
+.draw-list li { padding: 6px 0; border-top: 1px solid var(--line); }
+.draw-list .draw-player { display: flex; justify-content: space-between; gap: 8px; }
+.draw-list strong { color: var(--ink); }
+.draw-list .draw-hit { color: var(--accent); }
+@media (max-width: 680px) {
+  .draw-layout { grid-template-columns: 1fr; }
+  .draw-sidebar { grid-template-columns: 1fr 1fr; }
+  .draw-list { max-height: 160px; }
+}
