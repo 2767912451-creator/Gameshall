@@ -1,4 +1,4 @@
-// 联机小游戏大厅 主服务器：HTTP 静态文件 + WebSocket 消息路由
+// 兰花游戏厅 主服务器：HTTP 静态文件 + WebSocket 消息路由
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -297,7 +297,7 @@ cleanup.unref();
 
 if (require.main === module) {
   server.listen(PORT, process.env.HOST || '0.0.0.0', () => {
-    console.log('小游戏大厅已启动: http://127.0.0.1:' + PORT);
+    console.log('兰花游戏厅已启动: http://127.0.0.1:' + PORT);
     const ifaces = os.networkInterfaces();
     for (const name of Object.keys(ifaces)) {
       for (const info of ifaces[name]) {

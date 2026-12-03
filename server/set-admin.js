@@ -24,4 +24,4 @@ if (!user) {
 
 accounts.setRole(id, !revoke);
 console.log((revoke ? '已取消管理员权限:' : '已设为管理员:'), user.name);
-console.log('提示: 若游戏大厅进程正在运行，请重启服务 (如 sudo systemctl restart gameshall.service) 或直接用 /admin.html 认领密钥即时生效。');
+console.log('提示: 若兰花游戏厅进程正在运行，请重启服务 (如 sudo systemctl restart gameshall.service) 或直接用 /admin.html 认领密钥即时生效。');
