@@ -7,7 +7,14 @@
   border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--accent);
   font-weight: 850; font-variant-numeric: tabular-nums;
 }
-.draw-clock.ending { color: #a62d49; background: #ffe5e8; }
+.draw-clock.ending {
+  color: #a62d49; background: #ffe5e8; border-color: #f48b9c;
+  animation: ghClockPulse .65s ease-in-out infinite alternate;
+}
+@keyframes ghClockPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); box-shadow: 0 0 10px rgba(220, 38, 38, .35); }
+}
 .draw-prompt {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 44px;
   padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px;

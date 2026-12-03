@@ -666,3 +666,154 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 .admin-log-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
 .admin-log-list li:first-child { border-top: none; }
 .log-t { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- 全站主题音效开关、动效、浮窗与粒子层 ---------- */
+.theme-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.mute-btn {
+  padding: 7px 10px;
+  line-height: 1.1;
+  border-radius: 10px;
+  font-size: .95rem;
+}
+.mute-btn[aria-pressed="true"] { opacity: .65; }
+
+.gh-fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9998;
+}
+.gh-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translate(-50%, -18px) scale(.96);
+  opacity: 0;
+  z-index: 9999;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(20, 83, 45, .92);
+  border: 1px solid rgba(255, 255, 255, .2);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+  pointer-events: none;
+  transition: opacity .24s, transform .26s cubic-bezier(.22, 1, .36, 1);
+}
+.gh-toast.err { background: rgba(153, 27, 27, .94); }
+.gh-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+/* 大厅动态视觉增强 */
+body { transition: background-color .3s, color .25s; }
+.scene-sun { animation: ghSunPulse 5.5s ease-in-out infinite; }
+.controller { animation: ghHeroFloat 4.6s ease-in-out infinite; }
+.star-one { animation: ghTwinkle 3.2s ease-in-out infinite; }
+.star-two { animation: ghTwinkle 3.2s ease-in-out 1.4s infinite; }
+
+.game-card {
+  position: relative;
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), box-shadow .22s;
+}
+.game-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .22) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform .55s ease;
+  pointer-events: none;
+}
+.game-card:hover { transform: translateY(-5px); box-shadow: 0 18px 38px rgba(30, 15, 50, .14); }
+.game-card:hover::after { transform: translateX(120%); }
+.game-card:active { transform: translateY(-1px) scale(.985); }
+.game-cover span { transition: transform .24s cubic-bezier(.34, 1.56, .64, 1); }
+.game-card:hover .game-cover span { transform: rotate(-4deg) scale(1.08); }
+
+/* 排行榜前三名金银铜光晕 */
+.leaderboard-list li:nth-child(1) .leader-rank {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #451a03;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, .4);
+}
+.leaderboard-list li:nth-child(2) .leader-rank {
+  background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+  color: #1e293b;
+}
+.leaderboard-list li:nth-child(3) .leader-rank {
+  background: linear-gradient(135deg, #fed7aa, #d97706);
+  color: #431407;
+}
+
+/* 房间等待卡片与全部游戏页通用动效 */
+.room-card,
+#game-area,
+.modal .panel-card,
+dialog[open].panel-card {
+  animation: ghPopIn .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+.modal { backdrop-filter: blur(5px); }
+.seat-row { transition: transform .15s, background-color .15s; }
+.seat-row:hover { transform: translateX(2px); }
+
+/* 扑克牌与桌面游戏交互手感（斗地主 / 7王523） */
+.pcard {
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s, outline-color .15s;
+}
+.op-hand .pcard:hover {
+  transform: translateY(-7px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, .35);
+}
+.op-hand .pcard.sel {
+  transform: translateY(-16px) scale(1.03);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, .45);
+}
+.played-zone .pcard {
+  animation: ghPopIn .2s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.opp-card { transition: transform .18s, box-shadow .2s, outline-color .2s; }
+.opp-card.playing {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent), var(--shadow);
+}
+
+/* 复古街机主题画布发光 */
+[data-theme="arcade"] canvas.game-canvas {
+  border: 1px solid rgba(239, 179, 255, .35);
+  box-shadow: 0 0 28px rgba(167, 85, 217, .25);
+}
+
+@keyframes ghSunPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes ghHeroFloat {
+  0%, 100% { transform: rotate(-14deg) translateY(0); }
+  50% { transform: rotate(-11deg) translateY(-8px); }
+}
+@keyframes ghTwinkle {
+  0%, 100% { opacity: .75; transform: scale(1) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.18) rotate(12deg); }
+}
+@keyframes ghPopIn {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ghDotPulse {
+  0%, 100% { transform: scale(.88); opacity: .78; }
+  50% { transform: scale(1.14); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-sun, .controller, .star-one, .star-two,
+  .room-card, #game-area, .modal .panel-card, dialog[open].panel-card,
+  .played-zone .pcard, .match-cell.reachable::after, .draw-clock.ending, .relay-entry {
+    animation: none !important;
+  }
+  .game-card::after { display: none; }
+}

@@ -38,11 +38,19 @@ const Net = (() => {
       }
       if (msg.t === 'points' && account) {
         account = { ...account, points: msg.points };
-        if (msg.gained) toast('胜场积分 +1');
-        else if (msg.adminMsg) toast(msg.adminMsg);
+        if (msg.gained) { toast('🏆 胜场积分 +1'); if (window.SFX) SFX.win(); }
+        else if (msg.adminMsg) { toast(msg.adminMsg); if (window.SFX) SFX.notice(); }
       }
       if (msg.t === 'notice' && msg.msg) {
         toast(msg.msg);
+        if (window.SFX) SFX.notice();
+      }
+      if (msg.t === 'Gover') {
+        if (window.FX) FX.confetti();
+        if (window.SFX) SFX.win();
+      }
+      if (msg.t === 'Gboom' && window.SFX) {
+        SFX.boom();
       }
       if (msg.t === 'left') {
         currentRoom = null;
@@ -83,9 +91,17 @@ const Net = (() => {
     connect();
   }
 
+  let lastActionSound = 0;
   function send(t, d) {
     if (!ws || ws.readyState !== 1) return false;
     ws.send(JSON.stringify({ t: t, d: d || null }));
+    if (t === 'action' && window.SFX && d && d.move !== -1 && d.fire !== false) {
+      const now = Date.now();
+      if (now - lastActionSound > 90) {
+        lastActionSound = now;
+        SFX.move();
+      }
+    }
     return true;
   }
 
@@ -243,14 +259,73 @@ function toast(msg, isErr) {
   if (!box) {
     box = document.createElement('div');
     box.id = '__toast';
-    box.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;' +
-      'padding:9px 18px;border-radius:8px;font-size:14px;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.4);' +
-      'transition:opacity .3s;pointer-events:none;';
+    box.className = 'gh-toast';
     document.body.appendChild(box);
   }
-  box.style.background = isErr ? '#c0392b' : '#2c6e49';
+  box.className = 'gh-toast show' + (isErr ? ' err' : '');
   box.textContent = String(msg == null ? '' : msg).slice(0, 80);
-  box.style.opacity = '1';
   clearTimeout(box.__t);
-  box.__t = setTimeout(() => { box.style.opacity = '0'; }, 2200);
+  box.__t = setTimeout(() => { box.classList.remove('show'); }, 2400);
 }
+
+// 轻量全屏彩带粒子特效（零外部依赖）
+const FX = (() => {
+  let running = false;
+  function confetti() {
+    if (running) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    running = true;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'gh-fx-canvas';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+    };
+    resize();
+    const colors = ['#ff6b6b', '#feca57', '#48dbfb', '#1dd1a1', '#ff9ff3', '#7036d6'];
+    const particles = Array.from({ length: 78 }, () => ({
+      x: canvas.width * (0.2 + Math.random() * 0.6),
+      y: canvas.height * (0.28 + Math.random() * 0.2),
+      vx: (Math.random() - 0.5) * 14 * dpr,
+      vy: (-Math.random() * 11 - 4) * dpr,
+      size: (5 + Math.random() * 6) * dpr,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.24,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      alpha: 1,
+    }));
+    const start = performance.now();
+    function frame(now) {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      for (const p of particles) {
+        p.vy += 0.34 * dpr;
+        p.vx *= 0.99;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        if (elapsed > 1400) p.alpha = Math.max(0, 1 - (elapsed - 1400) / 700);
+        if (p.alpha > 0.02 && p.y < canvas.height + 40) alive = true;
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size * 0.55);
+        ctx.restore();
+      }
+      if (alive && elapsed < 2200) {
+        requestAnimationFrame(frame);
+      } else {
+        canvas.remove();
+        running = false;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  return { confetti };
+})();

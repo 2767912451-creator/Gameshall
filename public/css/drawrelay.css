@@ -6,7 +6,9 @@
 .relay-choices button {
   min-height: 90px; border-radius: 14px; overflow-wrap: anywhere;
   background: var(--hero-bg); color: var(--hero-ink); font-size: 1.2rem;
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s;
 }
+.relay-choices button:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
 .relay-choices button[aria-pressed="true"] { border: 2px solid var(--accent); opacity: 1; }
 #relay-prompt { display: block; min-height: 0; padding: 9px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 #relay-submit { margin-left: auto; }
@@ -27,7 +29,10 @@
 .relay-entry {
   display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px;
   border-radius: 12px; border: 1px solid var(--line); background: var(--soft);
+  transition: transform .18s, box-shadow .18s;
+  animation: ghPopIn .28s ease-out both;
 }
+.relay-entry:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .relay-entry h4 { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .relay-entry p { min-height: 48px; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--ink); }
 .relay-entry canvas { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 8px; background: white; }
