@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>炸弹猫 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=16">
+<link rel="stylesheet" href="/css/kittens.css?v=1">
+</head>
+<body>
+<div class="game-wrap kittens-wrap">
+  <div class="game-head">
+    <h2>🐱 炸弹猫</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+
+    <ul class="kt-players" id="kt-players" aria-label="玩家列表"></ul>
+
+    <div id="kt-banner" class="kt-banner" hidden></div>
+
+    <div class="kt-table">
+      <div class="kt-piles">
+        <button type="button" id="kt-deck-btn" class="kt-pile kt-deck">
+          <span class="kt-pile-emoji">🐱💣</span>
+          <strong id="kt-deck-count">0 张</strong>
+          <small id="kt-deck-hint">牌库 · 点击摸牌</small>
+        </button>
+        <div class="kt-pile kt-discard" id="kt-discard">
+          <span class="kt-pile-emoji">🃏</span>
+          <strong>弃牌堆</strong>
+          <small>暂无弃牌</small>
+        </div>
+      </div>
+      <div class="kt-logs" id="kt-logs" aria-label="战况记录"></div>
+    </div>
+
+    <div class="kt-hand-head">
+      <strong id="kt-my-title">我的手牌</strong>
+      <div class="kt-controls" id="kt-controls">
+        <button type="button" id="kt-btn-play" class="primary" disabled>打出选中</button>
+        <button type="button" id="kt-btn-draw" disabled>摸牌结束回合</button>
+        <button type="button" id="kt-btn-clear" class="mini" hidden>取消选择</button>
+      </div>
+    </div>
+    <div class="kt-hand" id="kt-hand" aria-label="手牌区"></div>
+
+    <details class="kt-rules">
+      <summary>查看玩法说明（经典模式 &amp; 僵尸猫模式）</summary>
+      <p><b>经典模式</b>：抽到💣炸弹猫需消耗🛠️拆除保命并把炸弹插回牌库；无拆除即淘汰，最后存活者胜。支持⏭️跳过、⚔️攻击(+2回合可叠加)、🔀洗牌、🔮预见未来、🤝帮个忙、🚫不行(随时打断，可叠反制)、2张同猫盲偷、3张同猫点名抢。</p>
+      <p><b>僵尸猫模式</b>：每人初始携带🧟僵尸猫，抽到💣无法保命时变为「💀阵亡」但保留手牌，仍可打出🚫不行或🍖喂食亡灵，存活者主动打出🧟僵尸猫可复活一名阵亡玩家继续参战！还新增⚡超级跳过、⛏️深入挖掘、💀亡者攻击(阵亡人数×3回合)、🪦盗墓贼、🧪克隆、👁️通灵透视。</p>
+    </details>
+  </div>
+
+  <dialog id="kt-target-dialog" class="panel-card" aria-labelledby="kt-target-title">
+    <div class="panel-head">
+      <h3 id="kt-target-title">选择目标</h3>
+      <form method="dialog"><button class="mini">取消</button></form>
+    </div>
+    <div id="kt-target-body" class="kt-target-body"></div>
+  </dialog>
+
+  <dialog id="kt-peek-dialog" class="panel-card" aria-labelledby="kt-peek-title">
+    <div class="panel-head">
+      <h3 id="kt-peek-title">私密查看</h3>
+      <form method="dialog"><button class="mini">知道了</button></form>
+    </div>
+    <div id="kt-peek-body" class="kt-peek-cards"></div>
+  </dialog>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px"></p>
+      <button class="primary" onclick="location.reload()">再来一局（回房间）</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=14"></script>
+<script src="/js/kittens.js?v=1"></script>
+</body>
+</html>

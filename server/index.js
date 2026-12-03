@@ -223,6 +223,19 @@ function dispatch(conn, msg) {
       registry.sendRoomPlayers(room);
       break;
     }
+    case 'setMode': {
+      const room = currentRoom(conn);
+      if (!room) return;
+      if (room.hostSeat !== seatOf(room, conn)) { safeSend(conn, { t: 'error', msg: '只有房主能切换游戏模式' }); return; }
+      if (room.instance) { safeSend(conn, { t: 'error', msg: '游戏已开始，无法切换游戏模式' }); return; }
+      if (!Array.isArray(room.meta.modes)) return;
+      const wanted = String(q.mode || '');
+      if (room.meta.modes.some(m => m.id === wanted)) {
+        room.gameMode = wanted;
+        registry.sendRoomPlayers(room);
+      }
+      break;
+    }
     case 'leave': {
       registry.leaveRoom(conn, false);
       safeSend(conn, { t: 'left' });
@@ -258,6 +271,7 @@ function gameCtx(room) {
     },
     hostSeat: () => room.hostSeat,
     wordBank: () => room.wordBank || 'daily',
+    gameMode: () => room.gameMode || null,
     finishRound: (result, winnerSeats, round = 1) => {
       if (round <= lastSettledRound) return;
       lastSettledRound = round;

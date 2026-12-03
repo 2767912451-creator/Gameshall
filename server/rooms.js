@@ -16,6 +16,7 @@ const GAMES = [
   require('./games/gomoku'),
   require('./games/junqi'),
   require('./games/jungle'),
+  require('./games/kittens'),
 ];
 
 class Room {
@@ -28,6 +29,7 @@ class Room {
     this.instance = null; // 游戏逻辑实例（start 后创建）
     this.createdAt = Date.now();
     this.wordBank = gameMeta.wordBanks ? 'daily' : null;
+    this.gameMode = Array.isArray(gameMeta.modes) && gameMeta.modes.length ? gameMeta.modes[0].id : null;
   }
 
   maxSeats() { return this.meta.seats; }
@@ -83,6 +85,10 @@ class Room {
     if (this.meta.wordBanks) {
       state.wordBank = this.wordBank || 'daily';
       state.wordBanks = WORD_BANK_LIST;
+    }
+    if (Array.isArray(this.meta.modes) && this.meta.modes.length) {
+      state.gameMode = this.gameMode || this.meta.modes[0].id;
+      state.modes = this.meta.modes;
     }
     return state;
   }

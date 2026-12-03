@@ -183,9 +183,22 @@ const RoomUI = (() => {
           '<option value="' + escapeHtml(b.id) + '"' + (b.id === curId ? ' selected' : '') + '>' +
           escapeHtml(b.name) + '（' + b.count + ' 词）</option>'
         ).join('');
-        bankHtml = '<div class="room-wordbank"><label for="room-wordbank">词条库</label><select id="room-wordbank">' + opts + '</select></div>';
+        bankHtml += '<div class="room-wordbank"><label for="room-wordbank">词条库</label><select id="room-wordbank">' + opts + '</select></div>';
       } else if (curBank) {
-        bankHtml = '<div class="room-wordbank"><span>词条库</span><b>' + escapeHtml(curBank.name) + '（' + curBank.count + ' 词）</b></div>';
+        bankHtml += '<div class="room-wordbank"><span>词条库</span><b>' + escapeHtml(curBank.name) + '（' + curBank.count + ' 词）</b></div>';
+      }
+    }
+    if (Array.isArray(r.modes) && r.modes.length) {
+      const curModeId = r.gameMode || r.modes[0].id;
+      const curMode = r.modes.find(m => m.id === curModeId) || r.modes[0];
+      if (isHost) {
+        const mOpts = r.modes.map(m =>
+          '<option value="' + escapeHtml(m.id) + '"' + (m.id === curModeId ? ' selected' : '') + '>' +
+          escapeHtml(m.name) + (m.desc ? ' — ' + escapeHtml(m.desc) : '') + '</option>'
+        ).join('');
+        bankHtml += '<div class="room-wordbank"><label for="room-mode">玩法模式</label><select id="room-mode">' + mOpts + '</select></div>';
+      } else if (curMode) {
+        bankHtml += '<div class="room-wordbank"><span>玩法模式</span><b>' + escapeHtml(curMode.name) + '</b></div>';
       }
     }
     el.innerHTML =
@@ -235,11 +248,13 @@ const RoomUI = (() => {
   function bind() {
     if (!el) return;
     const bankSelect = document.getElementById('room-wordbank');
+    const modeSelect = document.getElementById('room-mode');
     const copyBtn = document.getElementById('room-copy');
     const addbot = document.getElementById('room-addbot');
     const start = document.getElementById('room-start');
     const leave = document.getElementById('room-leave');
     if (bankSelect) bankSelect.onchange = () => Net.send('setWordBank', { wordBank: bankSelect.value });
+    if (modeSelect) modeSelect.onchange = () => Net.send('setMode', { mode: modeSelect.value });
     if (copyBtn) copyBtn.onclick = copyInviteLink;
     if (addbot) addbot.onclick = () => Net.send('addBot');
     if (start) start.onclick = () => Net.send('start');

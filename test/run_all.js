@@ -130,7 +130,7 @@ async function testLobby() {
   await a.connect();
   a.send({ t: 'hello', name: '测试甲' });
   const h = await a.wait('hello', 4000);
-  assert.strictEqual(h.games.length, 13, '13 个游戏注册');
+  assert.strictEqual(h.games.length, 14, '14 个游戏注册');
   assert(h.rooms !== undefined, '房间列表');
   assert.strictEqual(h.account, null, '游客没有账号');
   a.send({ t: 'create', game: 'xiangqi' });
@@ -689,6 +689,75 @@ async function testWordBanks() {
   }
 }
 
+async function testKittens() {
+  // 1) 引擎单元测试：经典拆除放回 + 僵尸猫阵亡保留手牌与复活洗回炸弹
+  const { Room: KittensRoom } = require('../server/games/kittens');
+  const mkPlayers = (n) => Array.from({ length: n }, (_, i) => ({ seat: i, name: '猫' + i, isBot: false, conn: true }));
+  let finished = null;
+  const zCtx = {
+    room: { score: {} },
+    players: () => mkPlayers(3),
+    gameMode: () => 'zombie',
+    sendTo: () => {}, broadcast: () => {}, broadcastOthers: () => {},
+    finishRound: (r, w) => { finished = { r, w }; },
+    hostSeat: () => 0, endGame: () => {}, destroyRoom: () => {},
+  };
+  const zr = new KittensRoom(zCtx);
+  zr.start();
+  assert.strictEqual(zr.mode, 'zombie');
+  assert(zr.players.every(p => p.hand.length === 8 && p.hand.some(c => c.id === 'zombie')), '僵尸猫模式每人起手8张且含僵尸猫');
+  // 模拟 1 号玩家没有僵尸猫时抽到炸弹 -> 进入阵亡保留手牌状态
+  zr.players[1].hand = zr.players[1].hand.filter(c => c.id !== 'zombie');
+  const keepCount = zr.players[1].hand.length;
+  zr.turnIdx = 1;
+  zr.resolveDrawnCard(zr.players[1], zr.newCard('exploding'));
+  assert.strictEqual(zr.players[1].alive, false, '无僵尸猫抽到炸弹应变为阵亡');
+  assert.strictEqual(zr.players[1].hand.length, keepCount, '阵亡玩家应保留手牌');
+  assert(zr.players[1].heldBomb && zr.players[1].heldBomb.id === 'exploding');
+  // 0 号玩家打出僵尸猫复活 1 号 -> 1号复活且面前炸弹洗回牌库
+  const zCard = zr.players[0].hand.find(c => c.id === 'zombie');
+  const deckBefore = zr.deck.length;
+  zr.turnIdx = 0; zr.phase = 'play';
+  zr.onAction(zr.players[0].player, { play: true, uids: [zCard.uid], targetSeat: 1 });
+  zr.clearTimers();
+  zr.resolvePending();
+  assert.strictEqual(zr.players[1].alive, true, '被僵尸猫复活后应重新存活');
+  assert.strictEqual(zr.deck.length, deckBefore + 1, '复活后面前炸弹应洗回牌库');
+  zr.destroy();
+
+  // 2) 联机房间 + 切换模式 + 机器人补位 + 开局摸牌
+  const host = new WsClient(BASE);
+  const guest = new WsClient(BASE);
+  try {
+    await register(host, '炸'); await register(guest, '猫');
+    await host.connect(); await guest.connect();
+    host.send({ t: 'hello' }); await host.wait('hello');
+    guest.send({ t: 'hello' }); await guest.wait('hello');
+
+    host.send({ t: 'create', game: 'kittens' });
+    const joined = await host.wait('joined');
+    assert.strictEqual(joined.gameMode, 'classic');
+    guest.send({ t: 'join', roomId: joined.id, game: 'kittens' });
+    await guest.wait('room');
+
+    guest.drain();
+    host.send({ t: 'setMode', mode: 'zombie' });
+    assert.strictEqual((await guest.wait('room')).gameMode, 'zombie');
+
+    host.drain();
+    host.send({ t: 'start' });
+    const roomStarted = await host.wait('room');
+    assert.strictEqual(roomStarted.started, true);
+    assert.strictEqual(roomStarted.players.length, 3, '不足3人自动补1个机器人到3人开局');
+    const s0 = await host.wait('Gstate');
+    assert.strictEqual(s0.game, 'kittens');
+    assert.strictEqual(s0.mode, 'zombie');
+    assert.strictEqual(s0.hand.length, 8);
+  } finally {
+    host.close(); guest.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -705,6 +774,7 @@ async function main() {
   await test('管理员控制台权限、人数监控、积分调整、公告与封禁', testAdminConsole);
   await test('斗地主回合推进与坦克移动回归验证', testBugRegressions);
   await test('你画我猜与画画接龙三大词条库与选库流程', testWordBanks);
+  await test('炸弹猫经典/僵尸猫双模式、复活与机器人补位', testKittens);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }
