@@ -236,15 +236,56 @@ const RoomUI = (() => {
     mount(element) {
       el = element;
       render();
-      Net.on('hello', render);
-      Net.on('room', () => render());
+      initHeaderLeave();
+      Net.on('hello', () => { render(); syncHeaderLeave(); });
+      Net.on('room', () => { render(); syncHeaderLeave(); });
+      Net.on('joined', () => { render(); syncHeaderLeave(); });
       Net.on('left', () => {
         document.getElementById('game-area').style.display = 'none';
         document.getElementById('over-modal').style.display = 'none';
         render();
+        syncHeaderLeave();
       });
     },
   };
+
+  function initHeaderLeave() {
+    const actions = document.querySelector('.game-head-actions');
+    if (!actions) return;
+    const backLink = actions.querySelector('a.back');
+    if (backLink && !backLink.dataset.leaveBound) {
+      backLink.dataset.leaveBound = '1';
+      backLink.addEventListener('click', (e) => {
+        const r = Net.room();
+        if (!r) return;
+        e.preventDefault();
+        if (r.started && !confirm('对局正在进行中，确定退出房间返回大厅吗？')) return;
+        Net.leave();
+      });
+    }
+    if (!document.getElementById('nav-leave-game') && !document.getElementById('match-leave')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'nav-leave-game';
+      btn.className = 'mini danger';
+      btn.textContent = '退出游戏';
+      btn.hidden = true;
+      btn.addEventListener('click', () => {
+        const r = Net.room();
+        if (r && r.started && !confirm('确定退出当前游戏并返回大厅吗？')) return;
+        Net.leave();
+      });
+      actions.appendChild(btn);
+    }
+    syncHeaderLeave();
+  }
+
+  function syncHeaderLeave() {
+    const btn = document.getElementById('nav-leave-game');
+    if (!btn) return;
+    const r = Net.room();
+    btn.hidden = !(r && r.started);
+  }
 })();
 
 function escapeHtml(s) {

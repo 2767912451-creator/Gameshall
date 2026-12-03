@@ -145,42 +145,53 @@ function renderScoreLive(tanks) {
 
 // ---------- 输入 ----------
 const KEY_DIR = {
-  ArrowUp: 0, KeyW: 0,
-  ArrowRight: 1, KeyD: 1,
-  ArrowDown: 2, KeyS: 2,
-  ArrowLeft: 3, KeyA: 3,
+  ArrowUp: 0, KeyW: 0, w: 0, W: 0,
+  ArrowRight: 1, KeyD: 1, d: 1, D: 1,
+  ArrowDown: 2, KeyS: 2, s: 2, S: 2,
+  ArrowLeft: 3, KeyA: 3, a: 3, A: 3,
 };
-const pressedKeys = new Set();
+const heldOrder = [];
 let lastDir = -1;
+function resolveDir(e) {
+  if (KEY_DIR[e.code] !== undefined) return KEY_DIR[e.code];
+  if (KEY_DIR[e.key] !== undefined) return KEY_DIR[e.key];
+  return undefined;
+}
+function keyToken(e) { return e.code || e.key; }
+function syncMoveFromHeld() {
+  const nextDir = heldOrder.length ? heldOrder[heldOrder.length - 1].dir : -1;
+  if (lastDir !== nextDir) {
+    lastDir = nextDir;
+    Net.send('action', { move: lastDir });
+  }
+}
 document.addEventListener('keydown', (e) => {
-  if (KEY_DIR[e.code] !== undefined) {
+  const dir = resolveDir(e);
+  if (dir !== undefined) {
     e.preventDefault();
-    pressedKeys.add(e.code);
-    if (lastDir !== KEY_DIR[e.code]) {
-      lastDir = KEY_DIR[e.code];
-      Net.send('action', { move: lastDir });
+    const tok = keyToken(e);
+    if (!heldOrder.some(item => item.tok === tok)) {
+      heldOrder.push({ tok, dir });
     }
-  } else if (e.code === 'Space') {
+    syncMoveFromHeld();
+  } else if (e.code === 'Space' || e.key === ' ') {
     e.preventDefault();
     Net.send('action', { fire: true });
   }
 });
 document.addEventListener('keyup', (e) => {
-  if (KEY_DIR[e.code] !== undefined) {
-    pressedKeys.delete(e.code);
-    if (lastDir === KEY_DIR[e.code]) {
-      const stillHeld = Object.keys(KEY_DIR).some(k => pressedKeys.has(k));
-      if (!stillHeld) {
-        lastDir = -1;
-        Net.send('action', { move: -1 });
-      }
-    }
-  } else if (e.code === 'Space') {
+  const dir = resolveDir(e);
+  if (dir !== undefined) {
+    const tok = keyToken(e);
+    const idx = heldOrder.findIndex(item => item.tok === tok || item.dir === dir);
+    if (idx >= 0) heldOrder.splice(idx, 1);
+    syncMoveFromHeld();
+  } else if (e.code === 'Space' || e.key === ' ') {
     Net.send('action', { fire: false });
   }
 });
 window.addEventListener('blur', () => {
-  pressedKeys.clear();
+  heldOrder.length = 0;
   if (lastDir >= 0) { lastDir = -1; Net.send('action', { move: -1 }); }
   Net.send('action', { fire: false });
 });

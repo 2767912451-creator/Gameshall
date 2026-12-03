@@ -21,6 +21,7 @@
       <canvas id="board" class="game-canvas" width="520" height="520"></canvas>
       <div class="side-panel">
         <button id="resign" class="danger">认输</button>
+        <button type="button" onclick="if(confirm('确定退出当前游戏并返回大厅吗？')) Net.leave()">退出游戏</button>
         <div class="log-box" id="log"></div>
       </div>
     </div>
@@ -31,7 +32,7 @@
       <h3 id="over-title"></h3>
       <p id="over-msg" style="margin-bottom:14px;color:#bdc3c7"></p>
       <button class="primary" onclick="location.reload()">再来一局（回房间）</button>
-      <button onclick="location.href='/'">返回大厅</button>
+      <button onclick="Net.leave()">返回大厅</button>
     </div>
   </div>
 </div>

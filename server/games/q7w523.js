@@ -251,8 +251,8 @@ class Q7w523Room {
       this.botStep();
       return;
     }
-    this.broadcastAll(this.players[idx].name + ' 不要');
     this.turn = this.later(idx);
+    this.broadcastAll(this.players[idx].name + ' 不要');
     this.botStep();
   }
 

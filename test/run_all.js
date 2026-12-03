@@ -574,6 +574,57 @@ async function testAdminConsole() {
   }
 }
 
+async function testBugRegressions() {
+  // 1) 斗地主：每次出牌与不要后的广播 turn 必须等于下一位轮到的人，且两家不要后由最后出牌者接管
+  const Ddz = require('../server/games/doudizhu').Room;
+  const players = [0, 1, 2].map(i => ({ seat: i, name: 'P' + i, isBot: false, conn: true }));
+  const sent = [[], [], []];
+  const inst = new Ddz({
+    room: { score: {} }, players: () => players.slice(),
+    sendTo: (p, m) => sent[p.seat].push(m), broadcast: () => {}, broadcastOthers: () => {},
+    finishRound: () => {}, hostSeat: () => 0, endGame: () => {}, destroyRoom: () => {},
+  });
+  inst.start();
+  inst.phase = 'play'; inst.landlord = 0; inst.highestBid = 1; inst.mult = 1;
+  inst.turn = 0; inst.lastPlay = null; inst.passCount = 0;
+  inst.hands = [
+    [{ r: 0, s: 0 }, { r: 2, s: 0 }],
+    [{ r: 1, s: 0 }, { r: 3, s: 0 }],
+    [{ r: 5, s: 0 }, { r: 6, s: 0 }],
+  ];
+  sent.forEach(a => a.length = 0);
+  inst.onPlay(0, [{ r: 0, s: 0 }], players[0]);
+  assert.strictEqual(sent[1][sent[1].length - 1].turn, 1, '出牌后广播 turn 应推进为 1');
+  inst.onPass(1, players[1]);
+  assert.strictEqual(sent[2][sent[2].length - 1].turn, 2, '1号不要后广播 turn 应推进为 2');
+  inst.onPass(2, players[2]);
+  const lastBroadcast = sent[0][sent[0].length - 1];
+  assert.strictEqual(lastBroadcast.turn, 0, '两家不要后轮次应回到最后出牌者 0');
+  assert.strictEqual(lastBroadcast.lastPlay, null, '两家不要后桌面应清空');
+
+  // 2) 坦克大战：按方向移动不能被网格中心吸附锁在出生点
+  const c = new WsClient(BASE);
+  try {
+    await register(c, '坦');
+    await c.connect();
+    c.send({ t: 'hello' }); await c.wait('hello');
+    c.send({ t: 'create', game: 'tank' }); await c.wait('joined');
+    c.send({ t: 'start' });
+    await c.wait('Ginit');
+    const firstSnap = await c.wait('Gsnap');
+    const startX = firstSnap.tanks[0].x;
+    c.send({ t: 'action', d: { move: 1 } });
+    let moved = false;
+    for (let i = 0; i < 12; i++) {
+      const snap = await c.wait('Gsnap', 2000);
+      if (snap.tanks[0].x > startX + 8) { moved = true; break; }
+    }
+    assert(moved, '坦克向右移动后 X 坐标应明显增加');
+  } finally {
+    c.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -588,6 +639,7 @@ async function main() {
   await test('你画我猜的私密题目、画板重连、轮换与积分结算', testDrawGuess);
   await test('画画接龙的图文传递、回放点赞与胜场结算', testDrawRelay);
   await test('管理员控制台权限、人数监控、积分调整、公告与封禁', testAdminConsole);
+  await test('斗地主回合推进与坦克移动回归验证', testBugRegressions);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

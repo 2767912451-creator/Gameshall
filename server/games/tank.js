@@ -211,11 +211,11 @@ class TankGame {
         if (tankBlocked(this.map, t.x, t.y)) { t.x = o.x - dx / dist2 * 24; t.y = o.y - dy / dist2 * 24; }
       }
     });
-    // 吸附网格中心（便于进缝）
+    // 仅对垂直于移动方向的轴做网格居中吸附，避免把沿前进轴刚迈出的位移吸回原点
     const snapX = Math.round((t.x - TILE / 2) / TILE) * TILE + TILE / 2;
     const snapY = Math.round((t.y - TILE / 2) / TILE) * TILE + TILE / 2;
-    if (Math.abs(snapX - t.x) < 6 && !tankBlocked(this.map, snapX, t.y)) t.x = snapX;
-    if (Math.abs(snapY - t.y) < 6 && !tankBlocked(this.map, t.x, snapY)) t.y = snapY;
+    if (d[0] === 0 && Math.abs(snapX - t.x) < 6 && !tankBlocked(this.map, snapX, t.y)) t.x = snapX;
+    if (d[1] === 0 && Math.abs(snapY - t.y) < 6 && !tankBlocked(this.map, t.x, snapY)) t.y = snapY;
     t.x = Math.max(TILE, Math.min(COLS * TILE - TILE, t.x));
     t.y = Math.max(TILE, Math.min(ROWS * TILE - TILE, t.y));
   }

@@ -348,6 +348,7 @@ class DoudizhuRoom {
     const p = this.players[i];
     if (p && p.isBot) {
       this.schedule(() => {
+        if (this.over || this.phase !== 'bid' || this.bidTurn !== i) return;
         const bid = Math.min(3, botBid(this.hands[i]));
         this.onAction(p, { bid: bid > this.highestBid ? bid : 0 });
       }, 600);
@@ -447,9 +448,9 @@ class DoudizhuRoom {
     if (combo.type === 'bomb' || combo.type === 'rocket') this.mult *= 2;
     this.lastPlay = { combo: combo, cards: chosen, player: idx };
     this.passCount = 0;
-    this.broadcastAll();
     if (this.hands[idx].length === 0) { this.win(idx); return; }
     this.turn = this.later(idx);
+    this.broadcastAll();
     this.botStep();
   }
 
@@ -462,14 +463,15 @@ class DoudizhuRoom {
     this.passCount++;
     if (this.passCount >= 2) {
       // 两家不要 → 清空桌面，由最后出牌者继续
+      this.turn = this.lastPlay.player;
       this.lastPlay = null;
       this.passCount = 0;
       this.broadcastAll(this.players[idx].name + ' 不要，新一轮');
       this.botStep();
       return;
     }
-    this.broadcastAll(this.players[idx].name + ' 不要');
     this.turn = this.later(idx);
+    this.broadcastAll(this.players[idx].name + ' 不要');
     this.botStep();
   }
 
@@ -521,7 +523,7 @@ class DoudizhuRoom {
     const p = this.players[idx];
     if (p && p.isBot) {
       this.schedule(() => {
-        if (this.over) return;
+        if (this.over || this.turn !== idx || !this.hands[idx] || !this.hands[idx].length) return;
         if (!this.lastPlay || this.lastPlay.player === idx) {
           // 自由出牌
           const combos = decompose(this.hands[idx]);
