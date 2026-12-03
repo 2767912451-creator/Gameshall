@@ -8,6 +8,7 @@ const wslib = require('./ws');
 const { Registry, GAMES } = require('./rooms');
 const { Accounts, publicAccount, readToken, sameOrigin } = require('./accounts');
 const { accountRoutes, json } = require('./account-routes');
+const { adminRoutes } = require('./admin-routes');
 
 const PORT = parseInt(process.env.PORT || '8890', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -56,9 +57,17 @@ const handleAccounts = accountRoutes(accounts, token => {
     if (conn.sessionToken === token) conn.close();
   });
 });
+const handleAdmin = adminRoutes({ accounts, registry, json, safeSend });
 const server = http.createServer((req, res) => {
   const pathname = (req.url || '/').split('?')[0];
   if (!pathname.startsWith('/api/')) return serveStatic(req, res);
+  if (pathname.startsWith('/api/admin/')) {
+    handleAdmin(req, res, pathname).catch(error => {
+      console.error('[admin]', error);
+      if (!res.headersSent) json(res, 500, { message: '管理服务暂时不可用。' });
+    });
+    return;
+  }
   handleAccounts(req, res, pathname).catch(error => {
     console.error('[accounts]', error);
     if (!res.headersSent) json(res, 500, { message: '账号服务暂时不可用。' });
@@ -286,6 +295,10 @@ if (require.main === module) {
       }
     }
     console.log('已加载游戏: ' + GAMES.map(g => g.meta.name).join('、'));
+    if (!accounts.hasAnyAdmin()) {
+      accounts.ensureSetupKey();
+      console.log('管理员认领密钥文件: ' + accounts.setupKeyPath + '（登录账号后访问 /admin.html 输入即可）');
+    }
   });
 }
 

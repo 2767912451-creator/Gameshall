@@ -18,7 +18,7 @@ const password = document.getElementById('password');
 const params = new URLSearchParams(location.search);
 const requestedGame = params.get('next') || '';
 const invitation = /^\/games\/([a-z0-9]+)\.html(?:\?room=[A-Z2-9]{4})?$/.exec(requestedGame);
-const next = invitation && Object.prototype.hasOwnProperty.call(GAME_ICONS, invitation[1]) ? requestedGame : '';
+const next = (requestedGame === '/admin.html' || (invitation && Object.prototype.hasOwnProperty.call(GAME_ICONS, invitation[1]))) ? requestedGame : '';
 let games = [];
 let rooms = [];
 let filter = 'all';
@@ -173,6 +173,8 @@ function renderAccount() {
   const account = Net.account();
   profile.hidden = !account;
   loginButton.hidden = Boolean(account);
+  const adminLink = document.getElementById('admin-link');
+  if (adminLink) adminLink.hidden = !(account && account.isAdmin);
   if (!account) return;
   document.getElementById('profile-name').textContent = account.name;
   document.getElementById('profile-points').textContent = account.points + ' 胜场积分';

@@ -39,6 +39,10 @@ const Net = (() => {
       if (msg.t === 'points' && account) {
         account = { ...account, points: msg.points };
         if (msg.gained) toast('胜场积分 +1');
+        else if (msg.adminMsg) toast(msg.adminMsg);
+      }
+      if (msg.t === 'notice' && msg.msg) {
+        toast(msg.msg);
       }
       if (msg.t === 'left') {
         currentRoom = null;

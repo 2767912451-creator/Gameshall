@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理员控制台 · 联机小游戏大厅</title>
+<script src="/js/theme.js?v=10"></script>
+<link rel="stylesheet" href="/css/style.css?v=15">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/" aria-label="返回联机小游戏大厅"><span aria-hidden="true">✦</span> 游戏大厅</a>
+  <nav class="site-nav" aria-label="控制台导航">
+    <a href="/">返回大厅</a>
+    <a href="#admin-rooms-sec">房间监控</a>
+    <a href="#admin-users-sec">玩家积分</a>
+    <a href="#admin-logs-sec">操作日志</a>
+  </nav>
+  <div class="header-actions">
+    <div data-theme-switch></div>
+    <a class="button-link mini" href="/">← 大厅</a>
+    <button id="admin-logout" class="mini" type="button" hidden>退出</button>
+  </div>
+</header>
+
+<main class="lobby admin-main">
+  <section id="admin-auth-gate" class="panel-card admin-gate" hidden>
+    <div id="gate-login" hidden>
+      <h2>管理员控制台</h2>
+      <p class="empty">请先登录你的管理员账号后再进入控制台。</p>
+      <a class="button-link primary" href="/?login=1&amp;next=%2Fadmin.html">去登录 / 注册</a>
+    </div>
+    <div id="gate-claim" hidden>
+      <h2>管理员身份验证</h2>
+      <p id="claim-desc" class="form-help" style="margin-bottom:12px">当前账号还不是管理员。如果你是服务器管理员，请输入服务器认领密钥激活权限：</p>
+      <form id="claim-form" class="account-form">
+        <label for="claim-key">认领密钥（服务器 <code>data/admin-setup.key</code>）</label>
+        <input id="claim-key" type="password" placeholder="粘贴认领密钥" required>
+        <p id="claim-error" class="form-error" role="status"></p>
+        <button class="primary" type="submit">激活管理员权限</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="admin-dashboard" hidden>
+    <section class="admin-topbar">
+      <div>
+        <h1>控制台管理员系统</h1>
+        <p id="admin-who" class="admin-sub"></p>
+      </div>
+      <div class="admin-controls">
+        <label class="admin-toggle">
+          <input id="auto-refresh" type="checkbox" checked>
+          <span>每 3 秒自动刷新</span>
+        </label>
+        <button id="refresh-btn" class="mini primary" type="button">立即刷新</button>
+      </div>
+    </section>
+
+    <section class="admin-stats" id="admin-stats" aria-label="实时统计"></section>
+
+    <section class="admin-card">
+      <div class="admin-card-head">
+        <h2>全服公告播报</h2>
+        <span>所有在线大厅与房间内的玩家将立即收到提示</span>
+      </div>
+      <form id="broadcast-form" class="admin-broadcast">
+        <input id="broadcast-msg" class="lobby-input" maxlength="120" placeholder="输入全服公告内容（最多 120 字）…" required>
+        <button class="primary" type="submit">发送公告</button>
+      </form>
+    </section>
+
+    <section class="admin-card" id="admin-rooms-sec">
+      <div class="admin-card-head">
+        <h2>实时房间监控</h2>
+        <span id="rooms-summary">0 个房间</span>
+      </div>
+      <div id="admin-rooms"></div>
+    </section>
+
+    <section class="admin-card" id="admin-users-sec">
+      <div class="admin-card-head">
+        <h2>玩家列表与积分控制</h2>
+        <div class="admin-user-tools">
+          <input id="user-search" class="lobby-input" type="search" placeholder="搜索用户名…">
+          <select id="user-sort" class="lobby-input admin-select" aria-label="排序方式">
+            <option value="points">按积分排序</option>
+            <option value="online">在线优先</option>
+            <option value="recent">最近登录</option>
+          </select>
+          <button id="reset-all-points" class="mini danger" type="button">重置全服积分</button>
+        </div>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>玩家</th>
+              <th>实时状态</th>
+              <th>当前积分</th>
+              <th>积分控制</th>
+              <th>账号控制</th>
+            </tr>
+          </thead>
+          <tbody id="admin-users"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-card" id="admin-logs-sec">
+      <div class="admin-card-head">
+        <h2>操作审计日志</h2>
+        <span>当前会话保留最近 60 条管理记录</span>
+      </div>
+      <div id="admin-logs"></div>
+    </section>
+  </div>
+</main>
+
+<script src="/js/net.js?v=13"></script>
+<script src="/js/admin.js?v=1"></script>
+</body>
+</html>

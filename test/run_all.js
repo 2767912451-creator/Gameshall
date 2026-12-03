@@ -3,6 +3,8 @@
 
 const assert = require('assert');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const WsClient = require('./ws_client');
 
 const BASE = 'ws://127.0.0.1:' + (process.env.PORT || 8890) + '/ws';
@@ -519,6 +521,59 @@ async function testDrawRelay() {
   }
 }
 
+async function testAdminConsole() {
+  const admin = new WsClient(BASE);
+  const player = new WsClient(BASE);
+  try {
+    const adminCred = await register(admin, '管');
+    const playerCred = await register(player, '玩');
+    assert.strictEqual((await player.request('GET', '/api/admin/overview')).status, 403);
+    assert.strictEqual((await admin.request('POST', '/api/admin/claim', { key: 'wrong-key' })).status, 403);
+
+    const keyFile = path.join(path.dirname(process.env.ACCOUNTS_FILE || path.join(__dirname, '..', 'data', 'accounts.json')), 'admin-setup.key');
+    const setupKey = (process.env.ADMIN_SETUP_KEY || fs.readFileSync(keyFile, 'utf8')).trim();
+    const claimRes = await admin.request('POST', '/api/admin/claim', { key: setupKey });
+    assert.strictEqual(claimRes.status, 200);
+    assert.strictEqual(claimRes.body.account.isAdmin, true);
+
+    await admin.connect(); await player.connect();
+    admin.send({ t: 'hello' }); await admin.wait('hello');
+    player.send({ t: 'hello' }); await player.wait('hello');
+
+    player.send({ t: 'create', game: 'gomoku' });
+    const room = await player.wait('joined');
+
+    const overviewRes = await admin.request('GET', '/api/admin/overview');
+    assert.strictEqual(overviewRes.status, 200);
+    const ov = overviewRes.body;
+    assert(ov.stats.onlineUsers >= 2, '应统计到至少 2 个在线账号');
+    assert(ov.rooms.some(r => r.id === room.id && r.game === 'gomoku'), '应看到活跃五子棋房间');
+
+    const targetId = playerCred.name.toLowerCase();
+    const ptRes = await admin.request('POST', '/api/admin/points', { userId: targetId, mode: 'delta', value: 5 });
+    assert.strictEqual(ptRes.status, 200);
+    const ptMsg = await player.wait('points');
+    assert.strictEqual(ptMsg.points, 5);
+    assert((await player.request('GET', '/api/leaderboard')).body.leaders.some(l => l.name === playerCred.name && l.points === 5));
+
+    const bcRes = await admin.request('POST', '/api/admin/broadcast', { message: '测试全服公告' });
+    assert.strictEqual(bcRes.status, 200);
+    assert.match((await player.wait('notice')).msg, /测试全服公告/);
+
+    const closeRes = await admin.request('POST', '/api/admin/room/close', { roomId: room.id });
+    assert.strictEqual(closeRes.status, 200);
+    await player.wait('left');
+    assert(!closeRes.body.overview.rooms.some(r => r.id === room.id));
+
+    const banRes = await admin.request('POST', '/api/admin/user/ban', { userId: targetId, banned: true });
+    assert.strictEqual(banRes.status, 200);
+    assert.strictEqual((await player.request('POST', '/api/login', playerCred)).status, 403);
+    assert(adminCred.name);
+  } finally {
+    admin.close(); player.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -532,6 +587,7 @@ async function main() {
   await test('五个新增游戏的房间、私密状态与胜场结算', testNewGames);
   await test('你画我猜的私密题目、画板重连、轮换与积分结算', testDrawGuess);
   await test('画画接龙的图文传递、回放点赞与胜场结算', testDrawRelay);
+  await test('管理员控制台权限、人数监控、积分调整、公告与封禁', testAdminConsole);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

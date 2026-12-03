@@ -469,11 +469,11 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--ink-soft);
+  color: var(--muted);
   padding: 6px 12px;
   border-radius: 999px;
-  background: var(--surface-alt);
-  border: 1px solid var(--border);
+  background: var(--soft);
+  border: 1px solid var(--line);
 }
 .library-tools {
   display: flex;
@@ -485,7 +485,7 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
   height: 36px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
   font-size: 14px;
@@ -495,16 +495,16 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 }
 .lobby-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .quick-join {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.lobby-input.room-code {
-  min-width: 112px;
-  width: 118px;
+.lobby-input.code {
+  min-width: 96px;
+  width: 104px;
   text-transform: uppercase;
   font-weight: 700;
   letter-spacing: 1px;
@@ -521,7 +521,7 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
   background: rgba(15, 23, 42, .68);
   backdrop-filter: blur(4px);
 }
-.room-pill.wait { background: rgba(16, 185, 129, .88); }
+.room-pill.playing { background: rgba(234, 88, 12, .88); }
 .room-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- 街机触控虚拟按键（移动端/触控设备） ---------- */
@@ -534,8 +534,8 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
   padding: 12px 14px;
   border-radius: 14px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
@@ -549,8 +549,8 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 .touch-pad .pad-btn,
 .touch-pad .pad-action {
   border-radius: 12px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  background: var(--soft);
   color: var(--ink);
   font-weight: 700;
   font-size: 16px;
@@ -562,7 +562,7 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
   padding: 16px 22px;
   min-width: 112px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: transparent;
 }
 .touch-pad .pad-btn.active,
@@ -577,3 +577,92 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
   .library-tools { width: 100%; }
   .lobby-input { flex: 1; min-width: 140px; }
 }
+
+/* ---------- 管理员控制台 ---------- */
+.admin-main { display: grid; gap: 20px; padding-block: 24px 56px; }
+.admin-gate { margin: 28px auto; }
+.admin-topbar {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.admin-topbar h1 { font-size: clamp(1.45rem, 2.8vw, 2rem); font-weight: 850; }
+.admin-sub { color: var(--muted); font-size: .88rem; margin-top: 4px; }
+.admin-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.admin-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); cursor: pointer; }
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.admin-stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 15px 16px;
+  box-shadow: var(--shadow);
+}
+.admin-stat-label { font-size: .78rem; color: var(--muted); font-weight: 700; }
+.admin-stat-val { font-size: 1.75rem; font-weight: 900; color: var(--accent); margin: 4px 0; }
+.admin-stat-note { font-size: .75rem; color: var(--muted); }
+.admin-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  margin-top: 16px;
+}
+.admin-card-head {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  margin-bottom: 14px;
+}
+.admin-card-head h2 { font-size: 1.12rem; font-weight: 850; }
+.admin-card-head > span { font-size: .8rem; color: var(--muted); }
+.admin-broadcast { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-broadcast .lobby-input { flex: 1; min-width: 220px; }
+.admin-user-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-select { min-width: 120px; }
+.admin-room-row {
+  display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px;
+  background: var(--soft); border: 1px solid var(--line); margin-top: 10px;
+}
+.admin-room-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-room-meta .rid { color: var(--accent); letter-spacing: .12em; }
+.admin-room-time { font-size: .78rem; color: var(--muted); margin-left: auto; }
+.admin-room-seats { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-seat {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px; font-size: .78rem;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.admin-seat.off { opacity: .65; }
+.admin-seat .seat-x {
+  border: none; background: transparent; color: var(--muted); cursor: pointer;
+  padding: 0 2px; font-weight: 800; line-height: 1;
+}
+.admin-seat .seat-x:hover { color: #e74c3c; }
+.admin-room-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.admin-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: .72rem; font-weight: 700;
+  background: var(--soft); border: 1px solid var(--line); color: var(--muted);
+}
+.admin-badge.live { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.admin-badge.wait { background: #10b98122; color: #059669; border-color: #10b98144; }
+.admin-badge.danger { background: #ef444422; color: #dc2626; border-color: #ef444444; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.admin-table th, .admin-table td {
+  text-align: left; padding: 10px 8px; border-top: 1px solid var(--line); vertical-align: middle;
+}
+.admin-table th { border-top: none; color: var(--muted); font-size: .78rem; font-weight: 750; }
+.admin-table tr.is-banned { opacity: .65; }
+.user-cell, .status-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.status-dot.on { background: #10b981; }
+.status-dot.off { background: var(--muted); opacity: .5; }
+.pts-num { font-size: 1rem; color: var(--accent); }
+.btn-group { display: flex; gap: 4px; flex-wrap: wrap; }
+.admin-log-list { list-style: none; display: grid; gap: 8px; max-height: 260px; overflow-y: auto; font-size: .82rem; }
+.admin-log-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+.admin-log-list li:first-child { border-top: none; }
+.log-t { color: var(--muted); font-variant-numeric: tabular-nums; }
