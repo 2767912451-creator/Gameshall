@@ -425,6 +425,17 @@ canvas.game-canvas {
   border-color: var(--line); box-shadow: var(--shadow);
 }
 .room-head h3 b, .room-tip b { color: var(--accent); }
+.room-wordbank {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; margin-bottom: 10px; border-radius: 10px;
+  background: var(--soft); border: 1px solid var(--line); font-size: 13px;
+}
+.room-wordbank label, .room-wordbank span { color: var(--muted); font-weight: 700; }
+.room-wordbank b { color: var(--accent); }
+.room-wordbank select {
+  flex: 1; max-width: 240px; padding: 5px 8px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
 .room-tip, .seat-status { color: var(--muted); }
 .seat-row, .statusbar, .log-box, .opp-card { background: var(--soft); color: var(--ink); }
 .statusbar .turn, .opp-card b { color: var(--accent); }

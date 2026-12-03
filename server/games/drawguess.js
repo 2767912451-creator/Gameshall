@@ -1,6 +1,6 @@
 'use strict';
 const { shuffle } = require('./duel');
-const { WORDS, MAX_INK, validInk } = require('./drawing');
+const { wordsForBank, MAX_INK, validInk } = require('./drawing');
 
 const DRAW_MS = 60_000;
 const REVEAL_MS = 4_000;
@@ -12,7 +12,7 @@ class DrawGuess {
   constructor(ctx) {
     this.ctx = ctx;
     this.players = shuffle(ctx.players()).map(player => ({ player, score: 0, present: true }));
-    this.words = shuffle(WORDS);
+    this.words = shuffle(wordsForBank(ctx.wordBank ? ctx.wordBank() : 'daily'));
     this.round = 0;
     this.drawerIndex = -1;
     this.phase = 'ready';
@@ -170,6 +170,6 @@ class DrawGuess {
 
 exports.meta = {
   id: 'drawguess', name: '你画我猜', category: 'party', seats: 8,
-  minHumans: 3, allowBots: false, desc: '3–8 人 · 限时画图 · 抢答竞猜',
+  minHumans: 3, allowBots: false, wordBanks: true, desc: '3–8 人 · 限时画图 · 抢答竞猜',
 };
 exports.Room = DrawGuess;

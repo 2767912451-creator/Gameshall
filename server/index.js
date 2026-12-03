@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const wslib = require('./ws');
 const { Registry, GAMES } = require('./rooms');
+const { validWordBank } = require('./games/drawing');
 const { Accounts, publicAccount, readToken, sameOrigin } = require('./accounts');
 const { accountRoutes, json } = require('./account-routes');
 const { adminRoutes } = require('./admin-routes');
@@ -201,6 +202,16 @@ function dispatch(conn, msg) {
       if (p) room.instance.onAction(p, msg.d || {});
       break;
     }
+    case 'setWordBank': {
+      const room = currentRoom(conn);
+      if (!room) return;
+      if (room.hostSeat !== seatOf(room, conn)) { safeSend(conn, { t: 'error', msg: '只有房主能切换词条库' }); return; }
+      if (room.instance) { safeSend(conn, { t: 'error', msg: '游戏已开始，无法切换词条库' }); return; }
+      if (!room.meta.wordBanks) return;
+      room.wordBank = validWordBank(String(q.wordBank || ''));
+      registry.sendRoomPlayers(room);
+      break;
+    }
     case 'leave': {
       registry.leaveRoom(conn, false);
       safeSend(conn, { t: 'left' });
@@ -235,6 +246,7 @@ function gameCtx(room) {
       room.players.forEach(p => { if (p.conn && p !== player) safeSend(p.conn, msg); });
     },
     hostSeat: () => room.hostSeat,
+    wordBank: () => room.wordBank || 'daily',
     finishRound: (result, winnerSeats, round = 1) => {
       if (round <= lastSettledRound) return;
       lastSettledRound = round;

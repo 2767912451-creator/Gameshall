@@ -1,6 +1,6 @@
 'use strict';
 const { shuffle } = require('./duel');
-const { WORDS, MAX_INK, validInk } = require('./drawing');
+const { wordsForBank, MAX_INK, validInk } = require('./drawing');
 
 const CHOOSE_MS = 25_000;
 const DRAW_MS = 75_000;
@@ -13,7 +13,7 @@ class DrawRelay {
     this.ctx = ctx;
     this.players = shuffle(ctx.players());
     this.present = new Set(this.players);
-    const words = shuffle(WORDS.map(({ answers }) => answers[0]));
+    const words = shuffle(wordsForBank(ctx.wordBank ? ctx.wordBank() : 'daily').map(({ answers }) => answers[0]));
     this.chains = this.players.map((player, index) => ({
       index, owner: player, choices: words.slice(index * 3, index * 3 + 3), word: '', entries: [],
     }));
@@ -236,6 +236,6 @@ class DrawRelay {
 
 exports.meta = {
   id: 'drawrelay', name: '画画接龙', category: 'party', seats: 8,
-  minHumans: 3, allowBots: false, desc: '3–8 人 · 图文交替 · 画作点赞',
+  minHumans: 3, allowBots: false, wordBanks: true, desc: '3–8 人 · 图文交替 · 画作点赞',
 };
 exports.Room = DrawRelay;

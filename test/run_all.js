@@ -625,6 +625,52 @@ async function testBugRegressions() {
   }
 }
 
+async function testWordBanks() {
+  const { WORD_BANK_LIST, wordsForBank } = require('../server/games/drawing');
+  assert.deepStrictEqual(WORD_BANK_LIST.map(b => b.id), ['daily', 'anime', 'pvz', 'all']);
+  for (const b of WORD_BANK_LIST) {
+    const words = wordsForBank(b.id);
+    const keys = words.map(w => w.answers[0].toLowerCase());
+    assert.strictEqual(new Set(keys).size, keys.length, b.id + ' 不应有重复词');
+    assert(words.every(w => w.answers[0].length <= 32), b.id + ' 词长应 <= 32');
+  }
+
+  const clients = Array.from({ length: 3 }, () => new WsClient(BASE));
+  const [host, guest] = clients;
+  try {
+    await Promise.all(clients.map(async client => {
+      await register(client, '词');
+      await client.connect();
+      client.send({ t: 'hello' });
+      await client.wait('hello');
+    }));
+    host.send({ t: 'create', game: 'drawrelay' });
+    const joined = await host.wait('joined');
+    assert.strictEqual(joined.wordBank, 'daily');
+    for (const c of clients.slice(1)) {
+      c.send({ t: 'join', roomId: joined.id, game: 'drawrelay' });
+      await c.wait('room');
+    }
+    guest.send({ t: 'setWordBank', wordBank: 'anime' });
+    assert.match((await guest.wait('error')).msg, /房主/);
+
+    guest.drain();
+    host.send({ t: 'setWordBank', wordBank: 'pvz' });
+    assert.strictEqual((await guest.wait('room')).wordBank, 'pvz');
+
+    host.send({ t: 'start' });
+    const states = await Promise.all(clients.map(c => c.wait('Gstate')));
+    const pvzSet = new Set(wordsForBank('pvz').map(w => w.answers[0]));
+    for (const s of states) {
+      assert.strictEqual(s.phase, 'choose');
+      assert.strictEqual(s.choices.length, 3, '画画接龙开局应每人三选一');
+      assert(s.choices.every(w => pvzSet.has(w)), '选题应全部来自植物大战僵尸词库');
+    }
+  } finally {
+    clients.forEach(c => c.close());
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -640,6 +686,7 @@ async function main() {
   await test('画画接龙的图文传递、回放点赞与胜场结算', testDrawRelay);
   await test('管理员控制台权限、人数监控、积分调整、公告与封禁', testAdminConsole);
   await test('斗地主回合推进与坦克移动回归验证', testBugRegressions);
+  await test('你画我猜与画画接龙三大词条库与选库流程', testWordBanks);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

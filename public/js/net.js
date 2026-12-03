@@ -174,6 +174,20 @@ const RoomUI = (() => {
         '<span class="seat-name">' + escapeHtml(p.name) + tag + (p.seat === r.host ? '<span class="tag host">房主</span>' : '') + '</span>' +
         '<span class="seat-status">' + (p.online ? '在线' : '离线') + '</span>' + kick + '</div>';
     }).join('');
+    let bankHtml = '';
+    if (Array.isArray(r.wordBanks) && r.wordBanks.length) {
+      const curId = r.wordBank || 'daily';
+      const curBank = r.wordBanks.find(b => b.id === curId) || r.wordBanks[0];
+      if (isHost) {
+        const opts = r.wordBanks.map(b =>
+          '<option value="' + escapeHtml(b.id) + '"' + (b.id === curId ? ' selected' : '') + '>' +
+          escapeHtml(b.name) + '（' + b.count + ' 词）</option>'
+        ).join('');
+        bankHtml = '<div class="room-wordbank"><label for="room-wordbank">词条库</label><select id="room-wordbank">' + opts + '</select></div>';
+      } else if (curBank) {
+        bankHtml = '<div class="room-wordbank"><span>词条库</span><b>' + escapeHtml(curBank.name) + '（' + curBank.count + ' 词）</b></div>';
+      }
+    }
     el.innerHTML =
       '<div class="room-card">' +
       '<div class="room-head"><h3>房间 <b>' + r.id + '</b></h3>' +
@@ -182,6 +196,7 @@ const RoomUI = (() => {
       '<button class="mini danger" id="room-leave">退出房间</button>' +
       '</div></div>' +
       '<div class="room-tip">把当前页面链接或房间号 <b>' + r.id + '</b> 分享给朋友。' + fillTip + '</div>' +
+      bankHtml +
       '<div class="seat-list">' + rows + '</div>' +
       '<div class="room-actions">' +
       (isHost && r.allowBots !== false ? '<button id="room-addbot"' + (canAddBot ? '' : ' disabled') + '>添加机器人</button>' : '') +
@@ -219,10 +234,12 @@ const RoomUI = (() => {
 
   function bind() {
     if (!el) return;
+    const bankSelect = document.getElementById('room-wordbank');
     const copyBtn = document.getElementById('room-copy');
     const addbot = document.getElementById('room-addbot');
     const start = document.getElementById('room-start');
     const leave = document.getElementById('room-leave');
+    if (bankSelect) bankSelect.onchange = () => Net.send('setWordBank', { wordBank: bankSelect.value });
     if (copyBtn) copyBtn.onclick = copyInviteLink;
     if (addbot) addbot.onclick = () => Net.send('addBot');
     if (start) start.onclick = () => Net.send('start');

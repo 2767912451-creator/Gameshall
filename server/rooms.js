@@ -1,5 +1,6 @@
 // 房间管理：游戏注册表 + 房间生命周期 + 消息路由
 'use strict';
+const { WORD_BANK_LIST } = require('./games/drawing');
 
 const GAMES = [
   require('./games/xiangqi'),
@@ -26,6 +27,7 @@ class Room {
     this.hostSeat = 0;
     this.instance = null; // 游戏逻辑实例（start 后创建）
     this.createdAt = Date.now();
+    this.wordBank = gameMeta.wordBanks ? 'daily' : null;
   }
 
   maxSeats() { return this.meta.seats; }
@@ -72,12 +74,17 @@ class Room {
   }
 
   roomState(player) {
-    return {
+    const state = {
       id: this.id, game: this.game, gameName: this.meta.name, host: this.hostSeat,
       players: this.seatList(), yourSeat: player.seat, started: !!this.instance,
       maxSeats: this.maxSeats(), allowBots: this.meta.allowBots !== false,
       minHumans: this.meta.minHumans || 1, fillTo: this.meta.fillTo || this.maxSeats(),
     };
+    if (this.meta.wordBanks) {
+      state.wordBank = this.wordBank || 'daily';
+      state.wordBanks = WORD_BANK_LIST;
+    }
+    return state;
   }
 
   info() {
