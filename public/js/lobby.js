@@ -294,6 +294,7 @@ logoutButton.addEventListener('click', async () => {
 Net.on('hello', message => {
   games = message.games;
   rooms = message.rooms;
+  populateFeedbackGames();
   renderCards();
   renderRooms();
   renderLeaders(message.leaders);
@@ -311,4 +312,49 @@ Net.on('joined', enterRoom);
 Net.on('points', renderAccount);
 Net.on('leaderboard', message => renderLeaders(message.leaders));
 Net.on('error', message => toast(message.msg || '出错了', true));
+
+const feedbackPanel = document.getElementById('feedback-panel');
+const feedbackForm = document.getElementById('feedback-form');
+const feedbackError = document.getElementById('feedback-error');
+const feedbackSubmit = document.getElementById('feedback-submit');
+const openFeedbackBtn = document.getElementById('open-feedback');
+
+function populateFeedbackGames() {
+  const sel = document.getElementById('fb-game');
+  if (!sel || sel.dataset.ready) return;
+  games.forEach(g => sel.add(new Option(g.name, g.name)));
+  sel.dataset.ready = '1';
+}
+
+if (openFeedbackBtn && feedbackPanel) {
+  openFeedbackBtn.addEventListener('click', () => {
+    populateFeedbackGames();
+    feedbackError.textContent = '';
+    if (!feedbackPanel.open) feedbackPanel.showModal();
+  });
+}
+if (feedbackForm) {
+  feedbackForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    feedbackSubmit.disabled = true;
+    feedbackError.textContent = '';
+    try {
+      const result = await accountRequest('feedback', {
+        type: document.getElementById('fb-type').value,
+        game: document.getElementById('fb-game').value,
+        content: document.getElementById('fb-content').value,
+        contact: document.getElementById('fb-contact').value,
+      });
+      feedbackForm.reset();
+      feedbackPanel.close();
+      toast(result.message || '感谢你的反馈！');
+    } catch (error) {
+      feedbackError.textContent = error.message || '提交失败，请重试。';
+    } finally {
+      feedbackSubmit.disabled = false;
+    }
+  });
+}
+
 if (params.get('login') === '1') showLogin();
+if (location.hash === '#feedback' && feedbackPanel) openFeedbackBtn.click();

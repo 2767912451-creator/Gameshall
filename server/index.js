@@ -9,7 +9,8 @@ const { Registry, GAMES } = require('./rooms');
 const { validWordBank } = require('./games/drawing');
 const { Accounts, publicAccount, readToken, sameOrigin } = require('./accounts');
 const { accountRoutes, json } = require('./account-routes');
-const { adminRoutes } = require('./admin-routes');
+const { adminRoutes, feedbackRoute } = require('./admin-routes');
+const { FeedbackStore } = require('./feedback');
 
 const PORT = parseInt(process.env.PORT || '8890', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -51,17 +52,27 @@ function serveStatic(req, res) {
   });
 }
 
-const accounts = new Accounts(process.env.ACCOUNTS_FILE || path.join(__dirname, '..', 'data', 'accounts.json'));
+const accountsFile = process.env.ACCOUNTS_FILE || path.join(__dirname, '..', 'data', 'accounts.json');
+const accounts = new Accounts(accountsFile);
+const feedback = new FeedbackStore(process.env.FEEDBACK_FILE || path.join(path.dirname(accountsFile), 'feedback.json'));
 const registry = new Registry();
 const handleAccounts = accountRoutes(accounts, token => {
   registry.conns.forEach((state, conn) => {
     if (conn.sessionToken === token) conn.close();
   });
 });
-const handleAdmin = adminRoutes({ accounts, registry, json, safeSend });
+const handleAdmin = adminRoutes({ accounts, registry, feedback, json, safeSend });
+const handleFeedback = feedbackRoute({ accounts, registry, feedback, json, safeSend });
 const server = http.createServer((req, res) => {
   const pathname = (req.url || '/').split('?')[0];
   if (!pathname.startsWith('/api/')) return serveStatic(req, res);
+  if (pathname === '/api/feedback') {
+    handleFeedback(req, res).catch(error => {
+      console.error('[feedback]', error);
+      if (!res.headersSent) json(res, 500, { message: '反馈服务暂时不可用。' });
+    });
+    return;
+  }
   if (pathname.startsWith('/api/admin/')) {
     handleAdmin(req, res, pathname).catch(error => {
       console.error('[admin]', error);

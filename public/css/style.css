@@ -287,7 +287,13 @@ dialog::backdrop { background: #18102995; }
 .empty { padding: 15px 0; color: var(--muted); font-size: .85rem; }
 .account-form { display: grid; gap: 8px; }
 .account-form label { font-size: .9rem; font-weight: 750; }
-.account-form input { background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px; min-width: 0; margin-bottom: 4px; }
+.account-form input,
+.account-form select,
+.account-form textarea {
+  background: var(--soft); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px; min-width: 0; margin-bottom: 4px; font: inherit;
+}
+.account-form textarea { resize: vertical; line-height: 1.5; }
 .form-help, .form-error { font-size: .8rem; }
 .form-help { color: var(--muted); }
 .form-error { color: var(--ink); }
@@ -677,6 +683,16 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 .admin-log-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
 .admin-log-list li:first-child { border-top: none; }
 .log-t { color: var(--muted); font-variant-numeric: tabular-nums; }
+.admin-fb-item {
+  display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px;
+  background: var(--soft); border: 1px solid var(--line); margin-top: 10px;
+}
+.admin-fb-item.is-resolved { opacity: .72; }
+.admin-fb-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-fb-head small { color: var(--muted); }
+.admin-fb-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: .9rem; }
+.admin-fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.admin-fb-foot small { color: var(--muted); }
 
 /* ---------- 全站主题音效开关、动效、浮窗与粒子层 ---------- */
 .theme-wrap { display: inline-flex; align-items: center; gap: 6px; }

@@ -14,6 +14,7 @@
     <a href="/">返回大厅</a>
     <a href="#admin-rooms-sec">房间监控</a>
     <a href="#admin-users-sec">玩家积分</a>
+    <a href="#admin-feedback-sec">问题反馈</a>
     <a href="#admin-logs-sec">操作日志</a>
   </nav>
   <div class="header-actions">
@@ -105,6 +106,21 @@
           <tbody id="admin-users"></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="admin-card" id="admin-feedback-sec">
+      <div class="admin-card-head">
+        <h2>玩家问题反馈</h2>
+        <div class="admin-user-tools">
+          <select id="feedback-filter" class="lobby-input admin-select" aria-label="反馈状态筛选">
+            <option value="all">全部反馈</option>
+            <option value="open">待处理</option>
+            <option value="resolved">已处理</option>
+          </select>
+          <span id="feedback-summary">0 条</span>
+        </div>
+      </div>
+      <div id="admin-feedback"></div>
     </section>
 
     <section class="admin-card" id="admin-logs-sec">

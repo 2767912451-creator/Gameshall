@@ -11,6 +11,7 @@ let myAccount = null;
 let refreshTimer = null;
 let searchKeyword = '';
 let sortMode = 'points';
+let feedbackFilter = 'all';
 
 async function api(url, method = 'GET', body) {
   const opts = { method, headers: {} };
@@ -48,6 +49,7 @@ function renderStats(stats) {
     { label: '活跃房间数', value: stats.roomsTotal, note: stats.roomsWaiting + ' 等待 · ' + stats.roomsPlaying + ' 对战中' },
     { label: '注册总人数', value: stats.registeredUsers, note: stats.bannedUsers ? '已禁用 ' + stats.bannedUsers + ' 人' : '全部正常' },
     { label: '全服积分总和', value: stats.totalPoints, note: '全服累计胜场积分' },
+    { label: '待处理反馈', value: stats.openFeedback || 0, note: '累计收到 ' + (stats.totalFeedback || 0) + ' 条反馈' },
     { label: '连续运行时长', value: formatDuration(stats.uptimeSec), note: '启动于 ' + formatTime(stats.startedAt) },
   ];
   document.getElementById('admin-stats').innerHTML = cards.map(c =>
@@ -165,11 +167,47 @@ function renderLogs(logs) {
   ).join('') + '</ul>';
 }
 
+function renderFeedback(items) {
+  const el = document.getElementById('admin-feedback');
+  const summary = document.getElementById('feedback-summary');
+  if (!el) return;
+  const all = items || [];
+  const openCount = all.filter(x => x.status === 'open').length;
+  if (summary) summary.textContent = openCount + ' 待处理 / 共 ' + all.length + ' 条';
+  const list = all.filter(x => feedbackFilter === 'all' || x.status === feedbackFilter);
+  if (!list.length) {
+    el.innerHTML = '<p class="empty">暂无符合条件的玩家反馈。</p>';
+    return;
+  }
+  el.innerHTML = list.map(f => {
+    const resolved = f.status === 'resolved';
+    return '<div class="admin-fb-item ' + (resolved ? 'is-resolved' : '') + '">' +
+      '<div class="admin-fb-head">' +
+        '<span class="admin-badge ' + (resolved ? 'wait' : 'live') + '">' + (resolved ? '已处理' : '待处理') + '</span>' +
+        '<span class="admin-badge">' + escapeHtml(f.typeLabel || f.type) + '</span>' +
+        '<span class="admin-badge">' + escapeHtml(f.game || '大厅首页') + '</span>' +
+        '<strong>' + escapeHtml(f.authorName || '游客') + '</strong>' +
+        (f.contact ? '<small>联系: ' + escapeHtml(f.contact) + '</small>' : '') +
+        '<span class="admin-room-time">' + formatTime(f.createdAt) + '</span>' +
+      '</div>' +
+      '<p class="admin-fb-body">' + escapeHtml(f.content) + '</p>' +
+      '<div class="admin-fb-foot">' +
+        (resolved && f.resolvedBy ? '<small>处理人: ' + escapeHtml(f.resolvedBy) + ' · ' + formatTime(f.resolvedAt) + '</small>' : '<span></span>') +
+        '<div class="btn-group">' +
+          '<button type="button" class="mini ' + (resolved ? '' : 'primary') + '" data-fb-id="' + escapeHtml(f.id) + '" data-fb-status="' + (resolved ? 'open' : 'resolved') + '">' + (resolved ? '重开' : '标记已处理') + '</button>' +
+          '<button type="button" class="mini danger" data-fb-del="' + escapeHtml(f.id) + '">删除</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
 function renderOverview(data) {
   overview = data;
   renderStats(data.stats);
   renderRooms(data.rooms);
   renderUsers(data.users);
+  renderFeedback(data.feedback);
   renderLogs(data.logs);
 }
 
@@ -253,6 +291,41 @@ document.getElementById('user-sort').addEventListener('change', (e) => {
   sortMode = e.target.value;
   if (overview) renderUsers(overview.users);
 });
+
+const fbFilterEl = document.getElementById('feedback-filter');
+if (fbFilterEl) {
+  fbFilterEl.addEventListener('change', (e) => {
+    feedbackFilter = e.target.value;
+    if (overview) renderFeedback(overview.feedback);
+  });
+}
+
+const adminFeedbackEl = document.getElementById('admin-feedback');
+if (adminFeedbackEl) {
+  adminFeedbackEl.addEventListener('click', async (e) => {
+    const statusBtn = e.target.closest('[data-fb-status]');
+    const delBtn = e.target.closest('[data-fb-del]');
+    try {
+      if (statusBtn) {
+        const res = await api('/api/admin/feedback/status', 'POST', {
+          id: statusBtn.getAttribute('data-fb-id'),
+          status: statusBtn.getAttribute('data-fb-status'),
+        });
+        toast(res.message);
+        renderOverview(res.overview);
+      } else if (delBtn) {
+        if (!confirm('确认删除这条反馈记录吗？')) return;
+        const res = await api('/api/admin/feedback/delete', 'POST', {
+          id: delBtn.getAttribute('data-fb-del'),
+        });
+        toast(res.message);
+        renderOverview(res.overview);
+      }
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+}
 
 document.getElementById('broadcast-form').addEventListener('submit', async (e) => {
   e.preventDefault();

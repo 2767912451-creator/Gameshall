@@ -16,6 +16,7 @@
   </nav>
   <div class="header-actions">
     <div data-theme-switch></div>
+    <button id="open-feedback" class="mini" type="button">问题反馈</button>
     <button id="open-login" type="button">登录 / 注册</button>
     <div id="profile" class="profile" hidden>
       <span><b id="profile-name"></b><small id="profile-points"></small></span>
@@ -105,7 +106,33 @@
   <button id="account-switch" class="text-button" type="button">没有账号？注册一个</button>
 </dialog>
 
-<script src="/js/net.js?v=12"></script>
+<dialog id="feedback-panel" class="panel-card" aria-labelledby="feedback-title">
+  <div class="panel-head">
+    <h2 id="feedback-title">问题反馈与建议</h2>
+    <form method="dialog"><button class="mini" aria-label="关闭反馈弹窗">关闭</button></form>
+  </div>
+  <form id="feedback-form" class="account-form">
+    <label for="fb-type">反馈类型</label>
+    <select id="fb-type" name="type">
+      <option value="bug">Bug 反馈</option>
+      <option value="suggest">功能建议</option>
+      <option value="word">词条补充</option>
+      <option value="other">其他问题</option>
+    </select>
+    <label for="fb-game">涉及游戏 / 页面</label>
+    <select id="fb-game" name="game">
+      <option value="大厅首页">整体 / 大厅首页</option>
+    </select>
+    <label for="fb-content">问题描述（3–500 字）</label>
+    <textarea id="fb-content" name="content" rows="4" minlength="3" maxlength="500" placeholder="请描述你遇到的问题、操作步骤或建议…" required></textarea>
+    <label for="fb-contact">联系方式 / 备注（选填）</label>
+    <input id="fb-contact" name="contact" maxlength="40" placeholder="QQ、微信号或游戏昵称">
+    <p id="feedback-error" class="form-error" role="status"></p>
+    <button id="feedback-submit" class="primary" type="submit">提交反馈</button>
+  </form>
+</dialog>
+
+<script src="/js/net.js?v=14"></script>
 <script src="/js/lobby.js?v=14"></script>
 </body>
 </html>

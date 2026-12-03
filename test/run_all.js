@@ -565,6 +565,24 @@ async function testAdminConsole() {
     await player.wait('left');
     assert(!closeRes.body.overview.rooms.some(r => r.id === room.id));
 
+    assert.strictEqual((await player.request('POST', '/api/feedback', { content: 'hi' })).status, 400);
+    admin.drain();
+    const fbRes = await player.request('POST', '/api/feedback', {
+      type: 'bug', game: '坦克大战', content: '测试提交一条问题反馈', contact: 'QQ123456',
+    });
+    assert.strictEqual(fbRes.status, 200);
+    assert.match((await admin.wait('notice')).msg, /新反馈/);
+    const ovWithFb = (await admin.request('GET', '/api/admin/overview')).body;
+    assert.strictEqual(ovWithFb.stats.openFeedback, 1);
+    assert.strictEqual(ovWithFb.feedback[0].authorName, playerCred.name);
+    const fbId = fbRes.body.item.id;
+    const resolveRes = await admin.request('POST', '/api/admin/feedback/status', { id: fbId, status: 'resolved' });
+    assert.strictEqual(resolveRes.status, 200);
+    assert.strictEqual(resolveRes.body.overview.stats.openFeedback, 0);
+    const delRes = await admin.request('POST', '/api/admin/feedback/delete', { id: fbId });
+    assert.strictEqual(delRes.status, 200);
+    assert.strictEqual(delRes.body.overview.feedback.length, 0);
+
     const banRes = await admin.request('POST', '/api/admin/user/ban', { userId: targetId, banned: true });
     assert.strictEqual(banRes.status, 200);
     assert.strictEqual((await player.request('POST', '/api/login', playerCred)).status, 403);

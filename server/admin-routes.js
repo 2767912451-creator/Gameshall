@@ -21,7 +21,7 @@ async function readBody(req) {
   }
 }
 
-function adminRoutes({ accounts, registry, json, safeSend }) {
+function adminRoutes({ accounts, registry, feedback, json, safeSend }) {
   const logs = [];
   const startedAt = Date.now();
 
@@ -139,6 +139,8 @@ function adminRoutes({ accounts, registry, json, safeSend }) {
 
     const totalPoints = users.reduce((sum, u) => sum + (u.points || 0), 0);
     const bannedUsers = users.filter(u => u.banned).length;
+    const feedbackList = feedback ? feedback.list() : [];
+    const openFeedback = feedbackList.filter(f => f.status === 'open').length;
 
     return {
       stats: {
@@ -153,11 +155,14 @@ function adminRoutes({ accounts, registry, json, safeSend }) {
         registeredUsers: users.length,
         bannedUsers,
         totalPoints,
+        openFeedback,
+        totalFeedback: feedbackList.length,
         startedAt,
         uptimeSec: Math.floor(process.uptime()),
       },
       rooms,
       users,
+      feedback: feedbackList,
       logs: logs.slice(),
     };
   }
@@ -365,8 +370,72 @@ function adminRoutes({ accounts, registry, json, safeSend }) {
       return json(res, 200, { overview: buildOverview(), message: '已向全服在线玩家发送公告' });
     }
 
+    if (pathname === '/api/admin/feedback/status' && feedback) {
+      const id = String(input.id || '').trim();
+      const status = input.status === 'resolved' ? 'resolved' : 'open';
+      const updated = feedback.setStatus(id, status, account);
+      if (!updated) return json(res, 404, { message: '反馈记录不存在。' });
+      addLog(account, status === 'resolved' ? '处理反馈' : '重开反馈', updated.authorName, updated.game + ' · ' + updated.content.slice(0, 24));
+      return json(res, 200, { overview: buildOverview(), message: status === 'resolved' ? '已标记为已处理' : '已重新打开反馈' });
+    }
+
+    if (pathname === '/api/admin/feedback/delete' && feedback) {
+      const id = String(input.id || '').trim();
+      const removed = feedback.remove(id);
+      if (!removed) return json(res, 404, { message: '反馈记录不存在。' });
+      addLog(account, '删除反馈', removed.authorName, removed.content.slice(0, 24));
+      return json(res, 200, { overview: buildOverview(), message: '已删除该条反馈' });
+    }
+
     return json(res, 404, { message: '管理接口不存在。' });
   };
 }
 
-module.exports = { adminRoutes };
+function feedbackRoute({ accounts, registry, feedback, json, safeSend }) {
+  const rate = new Map();
+  const WINDOW = 10 * 60 * 1000;
+  let resetAt = Date.now() + WINDOW;
+
+  return async (req, res) => {
+    if (req.method !== 'POST') return json(res, 404, { message: '接口不存在。' });
+    if (!sameOrigin(req)) return json(res, 403, { message: '请求来源不匹配。' });
+    if ((req.headers['content-type'] || '').split(';')[0] !== 'application/json') {
+      return json(res, 415, { message: '请发送 JSON 数据。' });
+    }
+    if (Number(req.headers['content-length']) > MAX_BODY_BYTES) {
+      return json(res, 413, { message: '反馈内容过大。' });
+    }
+    const now = Date.now();
+    if (now >= resetAt) {
+      rate.clear();
+      resetAt = now + WINDOW;
+    }
+    const remote = req.socket.remoteAddress;
+    const localProxy = process.env.TRUST_LOOPBACK_PROXY === '1' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote);
+    const client = localProxy ? req.headers['x-real-ip'] || remote : remote;
+    const hits = rate.get(client) || 0;
+    if (hits >= 10) return json(res, 429, { message: '提交反馈太频繁，请稍后再试。' });
+
+    const input = await readBody(req);
+    if (!input) return json(res, 400, { message: '反馈请求无效。' });
+    const account = accounts.session(readToken(req));
+    const result = feedback.create(input, account);
+    if (result.message) return json(res, result.status, { message: result.message });
+    rate.set(client, hits + 1);
+
+    // 若有管理员在线，实时提醒收到新反馈
+    registry.conns.forEach((st, conn) => {
+      if (conn.closed) return;
+      const acc = conn.sessionToken ? accounts.session(conn.sessionToken) : null;
+      if (isAdminAccount(acc)) {
+        safeSend(conn, {
+          t: 'notice',
+          msg: '📩 收到来自 ' + result.item.authorName + ' 的新反馈（' + result.item.game + '）',
+        });
+      }
+    });
+    return json(res, 200, { item: result.item, message: '感谢反馈！管理员将在控制台查看处理。' });
+  };
+}
+
+module.exports = { adminRoutes, feedbackRoute };
