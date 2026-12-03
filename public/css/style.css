@@ -478,6 +478,7 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 [data-game="junqi"] { --cover-a: #3d586b; --cover-b: #807e45; }
 [data-game="jungle"] { --cover-a: #276851; --cover-b: #7f9650; }
 [data-game="kittens"] { --cover-a: #b8333a; --cover-b: #e07b39; }
+[data-game="shengji"] { --cover-a: #165b49; --cover-b: #c78b2a; }
 .section-head { flex-wrap: wrap; }
 
 /* ---------- 大厅筛选、实时徽章与快速进房 ---------- */

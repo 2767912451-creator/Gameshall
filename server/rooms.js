@@ -17,6 +17,7 @@ const GAMES = [
   require('./games/junqi'),
   require('./games/jungle'),
   require('./games/kittens'),
+  require('./games/shengji'),
 ];
 
 class Room {

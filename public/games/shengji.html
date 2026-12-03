@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>升级 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=16">
+<link rel="stylesheet" href="/css/shengji.css?v=1">
+</head>
+<body>
+<div class="game-wrap sj-wrap">
+  <div class="game-head">
+    <h2>🃏 升级（80分）</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+
+    <div class="sj-table" id="sj-table">
+      <!-- 动态中心特效：杀 / 调地主 -->
+      <div id="sj-fx-overlay" class="sj-fx-overlay" aria-live="polite" hidden></div>
+
+      <div class="sj-seats" id="sj-seats"></div>
+
+      <div class="sj-center">
+        <div id="sj-phase-banner" class="sj-phase-banner" hidden></div>
+        <div id="sj-trick-zone" class="sj-trick-zone"></div>
+        <div id="sj-last-trick" class="sj-last-trick"></div>
+      </div>
+
+      <div class="sj-me-bar" id="sj-me-bar"></div>
+      <div class="sj-controls" id="sj-controls">
+        <button type="button" id="sj-btn-smart" class="mini" hidden>智能选底</button>
+        <button type="button" id="sj-btn-play" class="primary" disabled>出牌</button>
+        <button type="button" id="sj-btn-clear" class="mini" hidden>清空选择</button>
+      </div>
+      <div class="op-hand sj-hand" id="sj-hand"></div>
+
+      <!-- 右下角实时分值与升级进度提示 -->
+      <aside class="sj-corner-tracker" id="sj-corner-tracker" aria-label="抓分与升级提示">
+        <div class="sj-corner-head">
+          <span id="sj-corner-mode">两副牌</span>
+          <b id="sj-corner-pts">0 分</b>
+        </div>
+        <div class="sj-corner-bar"><i id="sj-corner-fill"></i></div>
+        <p id="sj-corner-msg">等待抓分…</p>
+      </aside>
+    </div>
+
+    <div class="sj-logs" id="sj-logs"></div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px"></p>
+      <button class="primary" onclick="location.reload()">下一局（继续升级）</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=14"></script>
+<script src="/js/shengji.js?v=1"></script>
+</body>
+</html>

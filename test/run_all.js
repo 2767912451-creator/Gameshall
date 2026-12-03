@@ -130,7 +130,7 @@ async function testLobby() {
   await a.connect();
   a.send({ t: 'hello', name: '测试甲' });
   const h = await a.wait('hello', 4000);
-  assert.strictEqual(h.games.length, 14, '14 个游戏注册');
+  assert.strictEqual(h.games.length, 15, '15 个游戏注册');
   assert(h.rooms !== undefined, '房间列表');
   assert.strictEqual(h.account, null, '游客没有账号');
   a.send({ t: 'create', game: 'xiangqi' });
@@ -758,6 +758,76 @@ async function testKittens() {
   }
 }
 
+async function testShengji() {
+  const { Room: SjRoom, logic: SjLogic } = require('../server/games/shengji');
+  // 1) 引擎核心：单张/对子校验（拒绝三张连对）、首出主牌触发「调地主」、缺门主杀触发「杀」、40/60/80 升级分档
+  const bots = [0, 1, 2, 3].map(i => ({ seat: i, name: '升' + i, isBot: true, conn: null }));
+  let lastRoundResult = null, awardedWinners = null;
+  const sjCtx = {
+    room: { score: {} },
+    players: () => bots.slice(),
+    gameMode: () => 'single',
+    sendTo: () => {}, broadcast: () => {}, broadcastOthers: () => {},
+    finishRound: (res, winners) => { lastRoundResult = res; awardedWinners = winners; },
+    hostSeat: () => 0, endGame: () => {}, destroyRoom: () => {},
+  };
+  const sj = new SjRoom(sjCtx);
+  sj.botFast = true;
+  sj.start();
+  // 验证调地主与杀牌特效判定
+  sj.clearTimers();
+  sj.phase = 'play'; sj.trump = 's'; sj.sj.bankerTeam = 0; sj.sj.bankerSeat = 0; sj.turnIdx = 0;
+  sj.trickLead = null; sj.trickPlays = []; sj.trickBest = null;
+  sj.players[0].hand = [{ uid: 9001, s: 's', r: 12 }, { uid: 9002, s: 'd', r: 12 }]; // ♠A, ♦A
+  sj.players[1].hand = [{ uid: 9003, s: 's', r: 1 }, { uid: 9004, s: 'c', r: 5 }];  // ♠3, ♣7 (缺♦)
+  sj.players[2].hand = [{ uid: 9005, s: 'd', r: 2 }, { uid: 9006, s: 'h', r: 2 }];
+  sj.players[3].hand = [{ uid: 9007, s: 'd', r: 4 }, { uid: 9008, s: 'h', r: 4 }];
+  // 拒绝3张连对/拖拉机
+  sj.applyPlay(sj.players[0], [9001, 9002, 9001]);
+  assert.strictEqual(sj.trickPlays.length, 0);
+  // 首出主牌 ♠A -> 触发「调地主」
+  sj.applyPlay(sj.players[0], [9001]);
+  assert.strictEqual(sj.lastFx.kind, 'lead_trump', '首出主牌应触发调地主特效');
+  // 清理当前墩，测 ♦A 首出 -> 1号无♦出 ♠3 杀 -> 触发「杀」
+  sj.trickLead = null; sj.trickPlays = []; sj.trickBest = null; sj.turnIdx = 0;
+  sj.applyPlay(sj.players[0], [9002]);
+  sj.applyPlay(sj.players[1], [9003]);
+  assert.strictEqual(sj.lastFx.kind, 'kill', '缺门用主压制应触发杀特效');
+
+  // 单副牌 40/60/80 升级检验
+  sj.sj.teamLevels = [0, 0]; sj.sj.bankerTeam = 0;
+  sj.caughtPoints = 65; sj.bottom = [];
+  sj.finishRound(sj.players[0]);
+  assert.strictEqual(sjCtx.room.sjState.teamLevels[1], 2, '单副抓65分（>=60）闲家应升2级并上台');
+  assert.deepStrictEqual(awardedWinners.sort(), [1, 3], '每小局胜方每人得大厅胜场积分');
+  assert(lastRoundResult.msg.includes('升 2 级'));
+  sj.destroy();
+
+  // 2) 联机房间：单/双副模式切换 + 补满 4 人开局 + 角落提示字段校验
+  const c = new WsClient(BASE);
+  try {
+    await register(c, '升');
+    await c.connect();
+    c.send({ t: 'hello' }); await c.wait('hello');
+    c.send({ t: 'create', game: 'shengji' });
+    const j = await c.wait('joined');
+    assert.strictEqual(j.gameMode, 'double');
+    c.send({ t: 'setMode', mode: 'single' });
+    assert.strictEqual((await c.wait('room')).gameMode, 'single');
+    c.send({ t: 'start' });
+    const rStart = await c.wait('room');
+    assert.strictEqual(rStart.players.length, 4, '升级不足4人应自动补满4人');
+    const st = await c.wait('Gstate');
+    assert.strictEqual(st.game, 'shengji');
+    assert.strictEqual(st.deckCount, 1);
+    assert.strictEqual(st.hand.length, 12);
+    assert(st.progress && st.progress.msg.includes('40分'), '应包含单副40分升级提示');
+  } finally {
+    c.close();
+  }
+  assert(SjLogic);
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -775,6 +845,7 @@ async function main() {
   await test('斗地主回合推进与坦克移动回归验证', testBugRegressions);
   await test('你画我猜与画画接龙三大词条库与选库流程', testWordBanks);
   await test('炸弹猫经典/僵尸猫双模式、复活与机器人补位', testKittens);
+  await test('升级单/双副牌、杀牌调主特效、40/60/80升级与联机', testShengji);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }
