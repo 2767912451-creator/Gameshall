@@ -77,7 +77,7 @@ class TankGame {
     this.tanks = this.players.map((p, i) => ({
       seat: p.seat, name: p.name, isBot: p.isBot || !p.conn,
       x: SPAWNS[i % 4][1] * TILE, y: SPAWNS[i % 4][0] * TILE,
-      dir: 0, alive: true, respawnAt: 0,
+      dir: i < 2 ? 2 : 0, alive: true, respawnAt: 0, protectUntil: Date.now() + 1500,
       kills: 0, deaths: 0, fireAt: 0,
       input: { move: -1, fire: false }, // 人类输入；机器人直接改 x/y
       aiState: null,
@@ -106,11 +106,17 @@ class TankGame {
   }
 
   snapshot() {
+    const now = Date.now();
     return {
       t: 'Gsnap',
-      tanks: this.tanks.map(t => ({ seat: t.seat, x: Math.round(t.x), y: Math.round(t.y), dir: t.dir, alive: t.alive, kills: t.kills, deaths: t.deaths, respawnIn: t.alive ? 0 : Math.max(0, Math.ceil((t.respawnAt - Date.now()) / 1000)) })),
+      tanks: this.tanks.map(t => ({
+        seat: t.seat, x: Math.round(t.x), y: Math.round(t.y), dir: t.dir,
+        alive: t.alive, kills: t.kills, deaths: t.deaths,
+        shield: Boolean(t.alive && t.protectUntil && now < t.protectUntil),
+        respawnIn: t.alive ? 0 : Math.max(0, Math.ceil((t.respawnAt - now) / 1000)),
+      })),
       bullets: this.bullets.map(b => ({ x: Math.round(b.x), y: Math.round(b.y), dir: b.dir })),
-      timeLeft: Math.max(0, Math.ceil(ROUND_SEC - (Date.now() - this.startedAt) / 1000)),
+      timeLeft: Math.max(0, Math.ceil(ROUND_SEC - (now - this.startedAt) / 1000)),
       over: this.over,
     };
   }
@@ -132,9 +138,11 @@ class TankGame {
     this.tanks.forEach(t => {
       if (!t.alive) {
         if (now >= t.respawnAt) {
-          const sp = SPAWNS[t.seat % 4];
+          const sp = this.pickRespawn(t);
           t.x = sp[1] * TILE; t.y = sp[0] * TILE;
+          t.dir = t.y < (ROWS * TILE / 2) ? 2 : 0;
           t.alive = true;
+          t.protectUntil = now + 1500;
         }
         return;
       }
@@ -158,12 +166,16 @@ class TankGame {
         const c = Math.floor(b.x / TILE), r = Math.floor(b.y / TILE);
         if (r < 0 || r >= ROWS || c < 0 || c >= COLS) { dead = true; break; }
         const tile = this.map[r][c];
-        if (tile === 1) { this.map[r][c] = 0; dead = true; }
-        else if (tile === 2) { dead = true; }
+        if (tile === 1) {
+          this.map[r][c] = 0;
+          dead = true;
+          this.ctx.broadcast({ t: 'Gtile', r, c, v: 0 });
+        } else if (tile === 2) { dead = true; }
         // 水/草/空 透过
         if (!dead) {
           for (const t of this.tanks) {
             if (!t.alive) continue;
+            if (t.protectUntil && now < t.protectUntil) continue;
             if (Math.abs(t.x - b.x) < 14 && Math.abs(t.y - b.y) < 14) {
               // 刚发射的子弹不伤自己（0.15s 内）
               if (t === b.owner && now - b.bornAt < 150) continue;
@@ -193,22 +205,43 @@ class TankGame {
     if (this.tickCount % SNAP_EVERY === 0) this.ctx.broadcast(this.snapshot());
   }
 
+  pickRespawn(t) {
+    let bestSp = SPAWNS[t.seat % 4];
+    let bestScore = -1;
+    for (const sp of SPAWNS) {
+      const sx = sp[1] * TILE, sy = sp[0] * TILE;
+      let minDist = Infinity;
+      this.tanks.forEach(o => {
+        if (o !== t && o.alive) {
+          minDist = Math.min(minDist, Math.abs(o.x - sx) + Math.abs(o.y - sy));
+        }
+      });
+      if (minDist > bestScore) { bestScore = minDist; bestSp = sp; }
+    }
+    return bestSp;
+  }
+
   moveTank(t, dir, dist) {
     t.dir = dir;
+    const prevX = t.x, prevY = t.y;
     const d = DIRS[dir];
     const nx = t.x + d[0] * dist;
     const ny = t.y + d[1] * dist;
     if (!tankBlocked(this.map, nx, t.y)) t.x = nx;
     if (!tankBlocked(this.map, t.x, ny)) t.y = ny;
-    // 与其他坦克不重叠
+    // 与其他坦克不重叠，且防止被挤进墙体
     this.tanks.forEach(o => {
       if (o === t || !o.alive) return;
       const dx = o.x - t.x, dy = o.y - t.y;
       const dist2 = Math.sqrt(dx * dx + dy * dy);
       if (dist2 < 24 && dist2 > 0) {
-        t.x -= (dx / dist2) * (24 - dist2);
-        t.y -= (dy / dist2) * (24 - dist2);
-        if (tankBlocked(this.map, t.x, t.y)) { t.x = o.x - dx / dist2 * 24; t.y = o.y - dy / dist2 * 24; }
+        const pushX = t.x - (dx / dist2) * (24 - dist2);
+        const pushY = t.y - (dy / dist2) * (24 - dist2);
+        if (!tankBlocked(this.map, pushX, pushY)) {
+          t.x = pushX; t.y = pushY;
+        } else {
+          t.x = prevX; t.y = prevY;
+        }
       }
     });
     // 仅对垂直于移动方向的轴做网格居中吸附，避免把沿前进轴刚迈出的位移吸回原点
@@ -218,6 +251,7 @@ class TankGame {
     if (d[1] === 0 && Math.abs(snapY - t.y) < 6 && !tankBlocked(this.map, t.x, snapY)) t.y = snapY;
     t.x = Math.max(TILE, Math.min(COLS * TILE - TILE, t.x));
     t.y = Math.max(TILE, Math.min(ROWS * TILE - TILE, t.y));
+    if (tankBlocked(this.map, t.x, t.y)) { t.x = prevX; t.y = prevY; }
   }
 
   tryFire(t, now) {

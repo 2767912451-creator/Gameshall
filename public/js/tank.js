@@ -30,6 +30,13 @@ Net.on('Gsnap', (msg) => {
   if (msg.tanks) renderScoreLive(msg.tanks);
 });
 
+Net.on('Gtile', (msg) => {
+  if (map && map[msg.r] && map[msg.r][msg.c] !== undefined) {
+    map[msg.r][msg.c] = msg.v;
+    render();
+  }
+});
+
 Net.on('Gboom', (msg) => {
   booms.push({ x: msg.x, y: msg.y, t: Date.now() });
 });
@@ -82,7 +89,7 @@ function render() {
       }
       return;
     }
-    drawTank(t.x, t.y, t.dir, color, t.seat === mySeat);
+    drawTank(t.x, t.y, t.dir, color, t.seat === mySeat, t.shield);
     // 名字
     ctx.fillStyle = '#ecf0f1';
     ctx.font = '11px sans-serif';
@@ -103,23 +110,37 @@ function render() {
   }
 }
 
-function drawTank(x, y, dir, color, isMe) {
+function drawTank(x, y, dir, color, isMe, shield) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(dir * Math.PI / 2);
   ctx.fillStyle = color;
   ctx.fillRect(-13, -13, 26, 26);
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
-  ctx.fillRect(-13, -13, 26, 6);
-  ctx.fillRect(-13, 7, 26, 6);
+  // 左右履带（上下朝向即左右两侧）
+  ctx.fillStyle = 'rgba(0,0,0,.38)';
+  ctx.fillRect(-13, -13, 5, 26);
+  ctx.fillRect(8, -13, 5, 26);
+  // 炮塔与朝前方(-Y)的炮管
   ctx.fillStyle = '#ecf0f1';
-  ctx.fillRect(-5, -5, 10, 16);
+  ctx.fillRect(-3, -16, 6, 16);
+  ctx.beginPath();
+  ctx.arc(0, 1, 6, 0, Math.PI * 2);
+  ctx.fill();
   if (isMe) {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2;
     ctx.strokeRect(-13, -13, 26, 26);
   }
   ctx.restore();
+  if (shield) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function renderStatus(msg) {
@@ -166,6 +187,8 @@ function syncMoveFromHeld() {
   }
 }
 document.addEventListener('keydown', (e) => {
+  const active = document.activeElement;
+  if (active && (active.tagName === 'BUTTON' || active.tagName === 'SELECT')) active.blur();
   const dir = resolveDir(e);
   if (dir !== undefined) {
     e.preventDefault();

@@ -641,6 +641,22 @@ async function testBugRegressions() {
   } finally {
     c.close();
   }
+
+  // 3) 坦克打碎砖墙必须广播 Gtile 同步更新前端地图
+  const { Room: TankRoom, consts: TC } = require('../server/games/tank');
+  const tMsgs = [];
+  const tPlayers = [0, 1].map(i => ({ seat: i, name: 'T' + i, isBot: false, conn: true }));
+  const tk = new TankRoom({
+    room: { score: {} }, players: () => tPlayers,
+    sendTo: () => {}, broadcast: (m) => tMsgs.push(m), broadcastOthers: () => {},
+    finishRound: () => {}, hostSeat: () => 0, endGame: () => {}, destroyRoom: () => {},
+  });
+  tk.map[1][3] = 1; // 放一块砖在 (1,3)
+  tk.bullets = [{ x: 2.9 * TC.TILE, y: 1.5 * TC.TILE, dir: 1, owner: tk.tanks[0], bornAt: 0 }];
+  tk.tick();
+  assert.strictEqual(tk.map[1][3], 0, '子弹命中砖墙应销毁砖块');
+  assert(tMsgs.some(m => m.t === 'Gtile' && m.r === 1 && m.c === 3 && m.v === 0), '应广播 Gtile 通知前端移除砖块');
+  tk.destroy();
 }
 
 async function testWordBanks() {
