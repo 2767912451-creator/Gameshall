@@ -62,9 +62,15 @@
     const role = st.yourRole;
     if (st.mode === 'online' && !revealRole) revealRole = true;
     const extras = [];
+    if (st.openReveal) extras.push('📜 明牌局（出局亮牌）');
     if (st.yourLoverSeat !== null && st.yourLoverSeat !== undefined) extras.push('💘 情侣对象：' + pLabel(st.yourLoverSeat));
     if (st.yourMiracleGift) extras.push('✨ 奇迹赐福：' + st.yourMiracleGift);
     if (st.yourMechLearned) extras.push('🤖 已学习：' + pLabel(st.yourMechLearned.seat) + '（' + st.yourMechLearned.roleName + '）');
+    if (role.id === 'wolf_crow') extras.push(st.yourCrowAwakened ? (st.yourCrowSlashUsed ? '🪶 已觉醒（绝杀已用）' : '🪶 已觉醒（含无视防御绝杀）') : '🔒 封印中（存活狼人＜3人解锁）');
+    if (role.id === 'gargoyle') extras.push(st.yourGargoyleAwakened ? '🗿 已觉醒（接管狼刀）' : '🗿 未接刀（独立查验中）');
+    if (role.id === 'alchemist') extras.push((st.yourHasAlchemistFog ? '未明之雾✓' : '未明之雾✗') + ' / ' + (st.yourHasAlchemistSave ? '法老解药✓' : '法老解药✗'));
+    if (role.id === 'evil_knight') extras.push(st.yourEvilReflectUsed ? '🐴 反伤已触发' : '🐴 夜间反伤待机');
+    if (st.yourGraveInfo) extras.push('⚰️ 昨放逐 ' + st.yourGraveInfo.no + '号【' + st.yourGraveInfo.campLabel + '】');
 
     box.innerHTML =
       '<div>' +
@@ -226,6 +232,75 @@
         return;
       }
 
+      if (sid === 'alchemist_fog') {
+        const tip = document.createElement('div');
+        tip.textContent = '选择 3 名玩家释放【未明之雾】（当晚狼队只能从中袭击）：';
+        const grid = document.createElement('div');
+        grid.className = 'ww-btn-grid';
+        alive.forEach(p => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = p.no + '号 ' + p.name;
+          b.onclick = () => {
+            if (multiTargets.includes(p.seat)) multiTargets = multiTargets.filter(x => x !== p.seat);
+            else if (multiTargets.length < 3) multiTargets.push(p.seat);
+            grid.querySelectorAll('button[data-s]').forEach(btn => {
+              btn.classList.toggle('picked', multiTargets.includes(parseInt(btn.dataset.s, 10)));
+            });
+          };
+          b.dataset.s = p.seat;
+          grid.appendChild(b);
+        });
+        const ok = document.createElement('button');
+        ok.className = 'primary';
+        ok.textContent = '释放未明之雾（需选3人）';
+        ok.onclick = () => {
+          if (multiTargets.length !== 3) return toast('请选满 3 名玩家', true);
+          Net.send('action', { nightAction: { stepId: 'alchemist_fog', targets: multiTargets } });
+        };
+        const skip = document.createElement('button');
+        skip.textContent = '本晚不使用';
+        skip.onclick = () => Net.send('action', { nightAction: { stepId: 'alchemist_fog', skip: true } });
+        panel.append(tip, grid, ok, skip);
+        return;
+      }
+
+      if (sid === 'alchemist') {
+        const vic = st.witchVictimSeat;
+        const info = document.createElement('div');
+        info.innerHTML = vic ? ('今晚倒牌的是：<b>' + escapeHtml(pLabel(vic)) + '</b>') : '今晚狼人空刀，无人倒牌';
+        panel.appendChild(info);
+        const acts = document.createElement('div');
+        acts.className = 'ww-btn-grid';
+        if (vic && st.yourHasAlchemistSave) {
+          const b = document.createElement('button');
+          b.className = 'primary';
+          b.textContent = '⚗️ 使用法老之蛇救 ' + pLabel(vic);
+          b.onclick = () => Net.send('action', { nightAction: { stepId: 'alchemist', save: true } });
+          acts.appendChild(b);
+        }
+        const skip = document.createElement('button');
+        skip.textContent = '不用解药';
+        skip.onclick = () => Net.send('action', { nightAction: { stepId: 'alchemist', skip: true } });
+        acts.appendChild(skip);
+        panel.appendChild(acts);
+        return;
+      }
+
+      if (sid === 'gravedigger') {
+        const gi = st.yourGraveInfo;
+        const info = document.createElement('div');
+        info.innerHTML = gi
+          ? ('⚰️ 昨日白天放逐的 <b>' + gi.no + '号 ' + escapeHtml(gi.name) + '</b> 阵营为：<b>' + escapeHtml(gi.campLabel) + '</b>')
+          : '昨日无人被投票放逐';
+        const ok = document.createElement('button');
+        ok.className = 'primary';
+        ok.textContent = '确认信息并闭眼';
+        ok.onclick = () => Net.send('action', { nightAction: { stepId: 'gravedigger', skip: true } });
+        panel.append(info, ok);
+        return;
+      }
+
       if (sid === 'miracle') {
         const sel = document.createElement('select');
         sel.className = 'lobby-input';
@@ -237,11 +312,18 @@
         return;
       }
 
-      const pool = (sid === 'seer' || sid === 'psychic' || sid === 'dreamer' || sid === 'mech_wolf' || sid === 'wolf_beauty')
+      let pool = (sid === 'seer' || sid === 'psychic' || sid === 'dreamer' || sid === 'mech_wolf' ||
+        sid === 'wolf_beauty' || sid === 'gargoyle' || sid === 'wolf_witch' || sid === 'pure_white' || sid === 'wolf_crow')
         ? nonSelfAlive : alive;
+      if (sid === 'wolves' && Array.isArray(st.alchemistFogSeats) && st.alchemistFogSeats.length) {
+        const tipFog = document.createElement('div');
+        tipFog.innerHTML = '<b>⚗️ 受【未明之雾】限制，今晚狼队只能袭击以下 3 位之一：</b>';
+        panel.appendChild(tipFog);
+        pool = alive.filter(p => st.alchemistFogSeats.includes(p.seat));
+      }
       panel.appendChild(seatButtons(pool, tgt => {
         Net.send('action', { nightAction: { stepId: sid, target: tgt ? tgt.seat : -1 } });
-      }, (sid === 'wolves' || sid === 'guard') ? '空过/不选' : null));
+      }, (sid === 'wolves' || sid === 'guard' || sid === 'wolf_crow') ? '空过/不选' : null));
       return;
     }
 
@@ -289,7 +371,9 @@
         dropB.onclick = () => Net.send('action', { dropSheriff: true });
         acts.appendChild(dropB);
       }
-      if (st.yourAlive && st.yourRole.camp === 'wolf' && st.yourRole.id !== 'wolf_beauty') {
+      if (st.yourAlive && st.yourRole.camp === 'wolf' &&
+          !['wolf_beauty', 'evil_knight', 'gargoyle', 'mech_wolf'].includes(st.yourRole.id) &&
+          (st.yourRole.id !== 'wolf_crow' || st.yourCrowAwakened)) {
         const boomB = document.createElement('button');
         boomB.className = 'danger';
         boomB.textContent = st.yourRole.id === 'white_wolf' ? '💥 白狼王带人自爆' : '💣 狼人自爆入夜';
@@ -383,14 +467,19 @@
     const roleId = st.yourRole.id;
     const alive = st.players.filter(p => p.alive);
     const nonSelfAlive = alive.filter(p => p.seat !== st.yourSeat);
-    const isWolf = ['wolf', 'wolf_king', 'white_wolf', 'wolf_beauty'].includes(roleId);
+    const isWolf = ['wolf', 'wolf_king', 'white_wolf', 'wolf_beauty', 'wolf_witch', 'evil_knight'].includes(roleId) ||
+      (roleId === 'wolf_crow' && st.yourCrowAwakened) || (roleId === 'gargoyle' && st.yourGargoyleAwakened);
 
     if (!st.yourAlive) {
       panel.textContent = '💀 你已出局，请保持闭眼或静音等待本局结束。';
       return;
     }
-    if (roleId === 'villager' || roleId === 'hunter' || roleId === 'idiot' || roleId === 'knight') {
-      panel.innerHTML = '<b>🌙 面杀黑夜中</b><div style="font-size:13px;color:var(--muted)">你的身份夜间无主动技能，请听从法官口令。</div>';
+    if (roleId === 'villager' || roleId === 'hunter' || roleId === 'idiot' || roleId === 'knight' ||
+        roleId === 'gravedigger' || (roleId === 'wolf_crow' && !st.yourCrowAwakened)) {
+      const tipExtra = roleId === 'gravedigger' && st.yourGraveInfo
+        ? ('昨放逐 ' + st.yourGraveInfo.no + '号 阵营为【' + st.yourGraveInfo.campLabel + '】，也可留意法官手势。')
+        : '你的身份当前夜间无主动技能，请听从法官口令。';
+      panel.innerHTML = '<b>🌙 面杀黑夜中</b><div style="font-size:13px;color:var(--muted)">' + escapeHtml(tipExtra) + '</div>';
       return;
     }
 
@@ -414,6 +503,65 @@
           }
         }));
         panel.appendChild(bDiv);
+      }
+      if (roleId === 'wolf_witch') {
+        const wDiv = document.createElement('div');
+        wDiv.innerHTML = '<b style="font-size:13px">🦇 狼巫单独查验目标：</b>';
+        wDiv.appendChild(seatButtons(nonSelfAlive, tgt => {
+          if (tgt) {
+            Net.send('action', { nightAction: { stepId: 'wolf_witch', target: tgt.seat } });
+            toast('已提交狼巫查验给法官');
+          }
+        }));
+        panel.appendChild(wDiv);
+      }
+      if (roleId === 'wolf_crow' && st.yourCrowAwakened && !st.yourCrowSlashUsed) {
+        const cDiv = document.createElement('div');
+        cDiv.innerHTML = '<b style="font-size:13px">🪶 狼鸦之爪·觉醒绝杀：</b>';
+        cDiv.appendChild(seatButtons(nonSelfAlive, tgt => {
+          Net.send('action', { nightAction: { stepId: 'wolf_crow', target: tgt ? tgt.seat : -1 } });
+          toast('已提交绝杀操作给法官');
+        }, '保留不用'));
+        panel.appendChild(cDiv);
+      }
+      return;
+    }
+
+    if (roleId === 'alchemist') {
+      if (st.yourHasAlchemistFog) {
+        const tip = document.createElement('div');
+        tip.textContent = '⚗️ 释放【未明之雾】（选满 3 人提交给法官）：';
+        const grid = document.createElement('div');
+        grid.className = 'ww-btn-grid';
+        alive.forEach(p => {
+          const b = document.createElement('button');
+          b.textContent = p.no + '号 ' + p.name;
+          b.onclick = () => {
+            if (multiTargets.includes(p.seat)) multiTargets = multiTargets.filter(x => x !== p.seat);
+            else if (multiTargets.length < 3) multiTargets.push(p.seat);
+            b.classList.toggle('picked', multiTargets.includes(p.seat));
+          };
+          grid.appendChild(b);
+        });
+        const ok = document.createElement('button');
+        ok.className = 'primary';
+        ok.textContent = '提交未明之雾（3人）';
+        ok.onclick = () => {
+          if (multiTargets.length !== 3) return toast('请选满 3 人', true);
+          Net.send('action', { nightAction: { stepId: 'alchemist_fog', targets: multiTargets } });
+          toast('已提交未明之雾给法官');
+        };
+        panel.append(tip, grid, ok);
+      }
+      if (st.yourHasAlchemistSave) {
+        const vic = st.witchVictimSeat;
+        const sDiv = document.createElement('div');
+        sDiv.innerHTML = vic ? ('⚗️ 今晚倒牌：<b>' + escapeHtml(pLabel(vic)) + '</b>') : '等待狼刀结果或法官告知';
+        const sb = document.createElement('button');
+        sb.className = 'primary';
+        sb.textContent = '提交：使用法老之蛇救人';
+        sb.onclick = () => { Net.send('action', { nightAction: { stepId: 'alchemist', save: true } }); toast('已提交解药给法官'); };
+        panel.append(sDiv, sb);
       }
       return;
     }
@@ -544,10 +692,46 @@
           box.append('或记录女巫毒杀：', seatButtons(alive, tgt => {
             Net.send('action', { faceApply: { witchPoison: tgt ? tgt.seat : null } });
           }, '清除毒药'));
-        } else if (sid === 'guard' || sid === 'dreamer' || sid === 'wolf_beauty' || sid === 'seer' || sid === 'psychic' || sid === 'mech_wolf') {
+        } else if (sid === 'alchemist') {
+          const aActs = document.createElement('div');
+          aActs.className = 'ww-btn-grid';
+          const saveB = document.createElement('button');
+          saveB.className = st.nightActions.witchSave ? 'picked' : 'primary';
+          saveB.textContent = st.nightActions.witchSave ? '✓ 已记录法老之蛇救人（撤销）' : '⚗️ 炼金魔女使用法老之蛇救人';
+          saveB.onclick = () => Net.send('action', { faceApply: { alchemistSave: !st.nightActions.witchSave } });
+          aActs.appendChild(saveB);
+          box.appendChild(aActs);
+        } else if (sid === 'alchemist_fog') {
+          const fogTip = document.createElement('div');
+          fogTip.textContent = '选满 3 人记录未明之雾（或点下方跳过）：';
+          const grid = document.createElement('div');
+          grid.className = 'ww-btn-grid';
+          alive.forEach(p => {
+            const b = document.createElement('button');
+            b.textContent = p.no + '号 ' + p.name;
+            b.onclick = () => {
+              if (multiTargets.includes(p.seat)) multiTargets = multiTargets.filter(x => x !== p.seat);
+              else if (multiTargets.length < 3) multiTargets.push(p.seat);
+              b.classList.toggle('picked', multiTargets.includes(p.seat));
+            };
+            grid.appendChild(b);
+          });
+          const ok = document.createElement('button');
+          ok.className = 'primary';
+          ok.textContent = '登记未明之雾(3人)';
+          ok.onclick = () => {
+            if (multiTargets.length !== 3) return toast('请选满 3 人', true);
+            Net.send('action', { faceApply: { alchemistFogSeats: multiTargets.slice() } });
+          };
+          box.append(fogTip, grid, ok);
+        } else if (sid === 'guard' || sid === 'dreamer' || sid === 'wolf_beauty' || sid === 'seer' ||
+                   sid === 'psychic' || sid === 'mech_wolf' || sid === 'wolf_crow' ||
+                   sid === 'gargoyle' || sid === 'wolf_witch' || sid === 'pure_white') {
           const fieldMap = {
             guard: 'guardTarget', dreamer: 'dreamTarget', wolf_beauty: 'beautyTarget',
             seer: 'seerTarget', psychic: 'psychicTarget', mech_wolf: 'mechTarget',
+            wolf_crow: 'crowTarget', gargoyle: 'gargoyleTarget',
+            wolf_witch: 'wolfWitchTarget', pure_white: 'pureWhiteTarget',
           };
           box.append('法官代点目标：', seatButtons(alive, tgt => {
             Net.send('action', { faceApply: { [fieldMap[sid]]: tgt ? tgt.seat : null } });
@@ -559,13 +743,18 @@
       const na = st.nightActions;
       const summary = [
         na.magicianPair ? '🎩换号:' + na.magicianPair.map(pLabel).join('⇄') : '',
+        na.alchemistFogSeats ? '⚗️雾:' + na.alchemistFogSeats.map(pLabel).join('/') : '',
         na.guardTarget ? '🛡️守:' + pLabel(na.guardTarget) : '',
         na.dreamTarget ? '🌙梦:' + pLabel(na.dreamTarget) : '',
         na.wolfTarget > 0 ? '🐺刀:' + pLabel(na.wolfTarget) : (na.wolfTarget === -1 ? '🐺空刀' : ''),
+        na.crowTarget > 0 ? '🪶绝杀:' + pLabel(na.crowTarget) : '',
         na.witchSave ? '🧪解药救' : '',
         na.witchPoison ? '☠️毒:' + pLabel(na.witchPoison) : '',
         na.seerResult ? '🔮' + na.seerResult : '',
         na.psychicResult ? '👁️' + na.psychicResult : '',
+        na.gargoyleResult ? '🗿' + na.gargoyleResult : '',
+        na.wolfWitchResult ? '🦇' + na.wolfWitchResult : '',
+        na.pureWhiteResult ? '🕊️' + na.pureWhiteResult : '',
       ].filter(Boolean).join(' · ');
       const sumDiv = document.createElement('div');
       sumDiv.style.fontSize = '12.5px';

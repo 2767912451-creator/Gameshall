@@ -849,8 +849,11 @@ async function testWerewolf() {
   const WerewolfMod = require('../server/games/werewolf');
   const WerewolfRoom = WerewolfMod.Room;
 
-  // 1) 11 套网易预设板子人数校验与自定义板子校验
-  assert.strictEqual(BOARDS.length, 11, '应包含全部 11 套网易预设板子');
+  // 1) 15 套网易预设板子人数校验与自定义板子校验（含狼鸦之爪/纯白之女/石像鬼/诸神黄昏）
+  assert.strictEqual(BOARDS.length, 15, '应包含全部 15 套网易预设板子');
+  for (const id of ['p12_crow', 'p12_pure', 'p12_gargoyle', 'p8_ragnarok']) {
+    assert(BOARDS.some(b => b.id === id), '缺少新板子: ' + id);
+  }
   for (const b of BOARDS) {
     const sum = Object.values(b.roles).reduce((s, v) => s + v, 0);
     assert.strictEqual(sum, b.count, '板子人数需匹配: ' + b.id);
@@ -914,6 +917,104 @@ async function testWerewolf() {
   wwOnline.checkVictory();
   assert(finishedOnline && finishedOnline.winners.includes(knightP.seat), '所有狼人出局后好人应获胜');
   wwOnline.destroy();
+
+  // 2b) 新增四大板子技能引擎回归：狼鸦之爪+炼金魔女 / 纯白之女+狼巫 / 石像鬼+守墓人 / 诸神黄昏恶灵骑士
+  const makeTestCtx = (bId, list) => ({
+    room: { score: {} },
+    players: () => list,
+    gameMode: () => 'online',
+    boardId: () => bId,
+    customRoles: () => null,
+    sheriffEnabled: () => false,
+    sendTo: () => {},
+    broadcast: () => {},
+    broadcastOthers: () => {},
+    finishRound: () => {},
+    hostSeat: () => 0,
+    endGame: () => {},
+    destroyRoom: () => {},
+  });
+
+  // 迷雾鸦影：狼鸦开局封印（不进狼聊但队友可见）+ 炼金魔女未明之雾限刀 + 存活狼<3觉醒无视防御绝杀
+  const wwCrow = new WerewolfRoom(makeTestCtx('p12_crow', p12));
+  wwCrow.fastMode = true;
+  wwCrow.start();
+  const crowP = wwCrow.players.find(p => p.role === 'wolf_crow');
+  const alcP = wwCrow.players.find(p => p.role === 'alchemist');
+  const crowWolves = wwCrow.players.filter(p => p.role === 'wolf');
+  const dreamerP = wwCrow.players.find(p => p.role === 'dreamer');
+  assert(crowP && alcP && crowWolves.length === 3);
+  assert.strictEqual(wwCrow.isPackWolf(crowP), false, '狼鸦之爪开局封印期间不可合刀/进狼聊');
+  const wolfView = wwCrow.buildStateForPlayer(crowWolves[0]);
+  assert(wolfView.players.some(x => x.seat === crowP.seat && x.knownRole && x.knownRole.id === 'wolf_crow'), '狼队友开局应能看见狼鸦之爪');
+  // 炼金魔女在未明之雾步释放3人限制，狼人选雾外目标应被拒绝
+  const fogSet = wwCrow.players.filter(p => p.role === 'villager').slice(0, 3).map(p => p.seat);
+  while (wwCrow.nightSteps[wwCrow.nightIdx] && wwCrow.nightSteps[wwCrow.nightIdx].id !== 'alchemist_fog') wwCrow.advanceOnlineNightStep();
+  wwCrow.onAction({ seat: alcP.seat }, { nightAction: { stepId: 'alchemist_fog', targets: fogSet } });
+  wwCrow.onAction({ seat: crowWolves[0].seat }, { nightAction: { stepId: 'wolves', target: dreamerP.seat } });
+  assert.strictEqual(wwCrow.wolfVotes.size, 0, '未明之雾圈外目标不能被狼队点刀');
+  // 两只小狼出局后，次夜狼鸦之爪应解除封印觉醒并获得无视摄梦人守护的绝杀
+  crowWolves[0].alive = false;
+  crowWolves[1].alive = false;
+  wwCrow.day = 2;
+  wwCrow.startOnlineNight();
+  assert.strictEqual(crowP.crowAwakened, true, '存活狼人少于3人时狼鸦之爪应觉醒');
+  assert.strictEqual(wwCrow.isPackWolf(crowP), true);
+  wwCrow.nightActions.dreamTarget = alcP.seat;
+  wwCrow.nightActions.crowTarget = alcP.seat;
+  wwCrow.resolveNightDeaths();
+  assert(!alcP.alive, '狼鸦绝杀应无视摄梦人免伤防御');
+  wwCrow.destroy();
+
+  // 纯白夜影：第2晚纯白查狼直接出局 & 狼巫查纯白直接出局
+  const wwPure = new WerewolfRoom(makeTestCtx('p12_pure', p12));
+  wwPure.fastMode = true;
+  wwPure.start();
+  const pwP = wwPure.players.find(p => p.role === 'pure_white');
+  const wwitchP = wwPure.players.find(p => p.role === 'wolf_witch');
+  const pureWolf = wwPure.players.find(p => p.role === 'wolf');
+  assert(pwP && wwitchP && pureWolf);
+  wwPure.nightActions.pureWhiteTarget = pureWolf.seat;
+  wwPure.resolveNightDeaths();
+  assert(pureWolf.alive, '第1晚纯白之女查中狼人不会直接致死');
+  wwPure.day = 2;
+  wwPure.nightActions = wwPure.emptyNightActions();
+  wwPure.nightActions.guardTarget = pureWolf.seat; // 守卫也无法防住纯白裁决
+  wwPure.nightActions.pureWhiteTarget = pureWolf.seat;
+  wwPure.nightActions.wolfWitchTarget = pwP.seat;
+  wwPure.resolveNightDeaths();
+  assert(!pureWolf.alive && !pwP.alive, '第2晚起纯白查狼与狼巫查纯白均应直接裁决出局');
+  wwPure.destroy();
+
+  // 石像鬼守墓人：石像鬼不进狼窝且小狼全灭后觉醒接刀，守墓人获知昨日放逐阵营
+  const wwGarg = new WerewolfRoom(makeTestCtx('p12_gargoyle', p12));
+  wwGarg.fastMode = true;
+  wwGarg.start();
+  const gargP = wwGarg.players.find(p => p.role === 'gargoyle');
+  const gargWolves = wwGarg.players.filter(p => p.role === 'wolf');
+  assert(gargP && gargWolves.length === 3);
+  assert.strictEqual(wwGarg.isPackWolf(gargP), false, '石像鬼初始不进狼窝');
+  gargWolves.forEach(w => { w.alive = false; });
+  wwGarg.day = 2;
+  wwGarg.startOnlineNight();
+  assert.strictEqual(gargP.gargoyleAwakened, true, '其余狼全灭后石像鬼应觉醒带刀');
+  assert.strictEqual(wwGarg.isPackWolf(gargP), true);
+  wwGarg.destroy();
+
+  // 诸神黄昏（8人全神明牌 + 恶灵骑士反伤）
+  const p8 = Array.from({ length: 8 }, (_, i) => ({ seat: i, name: '神' + (i + 1), isBot: false, conn: {} }));
+  const wwRag = new WerewolfRoom(makeTestCtx('p8_ragnarok', p8));
+  wwRag.fastMode = true;
+  wwRag.start();
+  assert.strictEqual(wwRag.openReveal, true);
+  const ekP = wwRag.players.find(p => p.role === 'evil_knight');
+  const ragSeer = wwRag.players.find(p => p.role === 'seer');
+  assert(ekP && ragSeer);
+  wwRag.nightActions.seerTarget = ekP.seat;
+  wwRag.nightActions.seerActorSeat = ragSeer.seat;
+  wwRag.resolveNightDeaths();
+  assert(!ragSeer.alive && ekP.alive && ekP.evilReflectUsed, '预言家查验恶灵骑士应触发反伤使预言家出局');
+  wwRag.destroy();
 
   // 3) 面杀模式引擎：房主固定为法官上帝视角（无身份牌），其余玩家拿到身份且手机夜操作实时通知法官
   const judgeSent = [];
