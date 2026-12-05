@@ -7,7 +7,7 @@ const EventEmitter = require('events');
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const OP = { CONT: 0x0, TEXT: 0x1, BIN: 0x2, CLOSE: 0x8, PING: 0x9, PONG: 0xa };
-const MAX_MESSAGE = 16 * 1024;
+const MAX_MESSAGE = 64 * 1024;
 
 function attach(httpServer, allowUpgrade) {
   const em = new EventEmitter();

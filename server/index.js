@@ -305,6 +305,30 @@ function dispatch(conn, msg) {
       registry.sendRoomPlayers(room);
       break;
     }
+    case 'voiceStart':
+    case 'voiceEnd': {
+      const room = currentRoom(conn);
+      if (!room) return;
+      const sender = room.players.find(x => x.conn === conn);
+      if (!sender) return;
+      const payload = { t: msg.t, fromSeat: sender.seat, fromName: sender.name };
+      room.players.forEach(p => {
+        if (p !== sender && !p.isBot && p.conn && !p.conn.closed) safeSend(p.conn, payload);
+      });
+      break;
+    }
+    case 'voiceChunk': {
+      const room = currentRoom(conn);
+      if (!room) return;
+      const sender = room.players.find(x => x.conn === conn);
+      if (!sender || typeof q.pcm !== 'string' || !q.pcm.length || q.pcm.length > 24000) return;
+      const rate = Math.max(8000, Math.min(48000, parseInt(q.rate, 10) || 16000));
+      const payload = { t: 'voiceChunk', fromSeat: sender.seat, fromName: sender.name, pcm: q.pcm, rate };
+      room.players.forEach(p => {
+        if (p !== sender && !p.isBot && p.conn && !p.conn.closed) safeSend(p.conn, payload);
+      });
+      break;
+    }
     case 'leave': {
       registry.leaveRoom(conn, false);
       safeSend(conn, { t: 'left' });

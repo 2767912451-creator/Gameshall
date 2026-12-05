@@ -1002,6 +1002,60 @@ async function testWerewolf() {
   }
 }
 
+async function testRoomVoice() {
+  const a = new WsClient(BASE);
+  const b = new WsClient(BASE);
+  const outsider = new WsClient(BASE);
+  try {
+    await register(a, '麦甲');
+    await register(b, '麦乙');
+    await register(outsider, '旁人');
+    await a.connect(); await b.connect(); await outsider.connect();
+    a.send({ t: 'hello' }); await a.wait('hello');
+    b.send({ t: 'hello' }); await b.wait('hello');
+    outsider.send({ t: 'hello' }); await outsider.wait('hello');
+
+    a.send({ t: 'create', game: 'gomoku' });
+    const roomA = await a.wait('joined');
+    b.send({ t: 'join', roomId: roomA.id, game: 'gomoku' });
+    await b.wait('room');
+    await a.wait('room');
+
+    outsider.send({ t: 'create', game: 'gomoku' });
+    await outsider.wait('joined');
+
+    const samplePcm = Buffer.from(new Int16Array([0, 1200, -1200, 300]).buffer).toString('base64');
+    a.send({ t: 'voiceStart' });
+    const vs = await b.wait('voiceStart', 3000);
+    assert.strictEqual(vs.fromSeat, 0);
+
+    a.send({ t: 'voiceChunk', pcm: samplePcm, rate: 16000 });
+    const vc = await b.wait('voiceChunk', 3000);
+    assert.strictEqual(vc.pcm, samplePcm);
+    assert.strictEqual(vc.rate, 16000);
+
+    a.send({ t: 'voiceEnd' });
+    const ve = await b.wait('voiceEnd', 3000);
+    assert.strictEqual(ve.fromSeat, 0);
+
+    // 超大音频帧应被丢弃而不扩散
+    a.send({ t: 'voiceChunk', pcm: 'A'.repeat(25000), rate: 16000 });
+    a.send({ t: 'voiceStart' });
+    const vs2 = await b.wait('voiceStart', 3000);
+    assert.strictEqual(vs2.fromSeat, 0);
+    await new Promise(r => setTimeout(r, 30));
+
+    // 同一时间发声者不应收到自己的回声，跨房间旁人也不应收到本房间语音，超大帧也不应被转发
+    assert.strictEqual(b.queue.some(m => m.t === 'voiceChunk' && m.pcm && m.pcm.length > 24000), false, '超大语音帧应被服务端拦截');
+    const gotEcho = a.queue.some(m => m.t === 'voiceChunk' || m.t === 'voiceStart');
+    const gotLeak = outsider.queue.some(m => m.t === 'voiceChunk' || m.t === 'voiceStart');
+    assert.strictEqual(gotEcho, false, '发声者不应收到自己的语音回传');
+    assert.strictEqual(gotLeak, false, '其他房间玩家不应收到本房间语音');
+  } finally {
+    a.close(); b.close(); outsider.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -1021,6 +1075,7 @@ async function main() {
   await test('炸弹猫经典/僵尸猫双模式、复活与机器人补位', testKittens);
   await test('升级单/双副牌、杀牌调主特效、40/60/80升级与联机', testShengji);
   await test('狼人杀网杀全板子、面杀法官上帝控台与联机', testWerewolf);
+  await test('房间实时语音按住发言转发与房间隔离', testRoomVoice);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

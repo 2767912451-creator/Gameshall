@@ -320,14 +320,16 @@ const RoomUI = (() => {
       el = element;
       render();
       initHeaderLeave();
-      Net.on('hello', () => { render(); syncHeaderLeave(); });
-      Net.on('room', () => { render(); syncHeaderLeave(); });
-      Net.on('joined', () => { render(); syncHeaderLeave(); });
+      if (window.RoomVoice) RoomVoice.init();
+      Net.on('hello', () => { render(); syncHeaderLeave(); if (window.RoomVoice) RoomVoice.sync(); });
+      Net.on('room', () => { render(); syncHeaderLeave(); if (window.RoomVoice) RoomVoice.sync(); });
+      Net.on('joined', () => { render(); syncHeaderLeave(); if (window.RoomVoice) RoomVoice.sync(); });
       Net.on('left', () => {
         document.getElementById('game-area').style.display = 'none';
         document.getElementById('over-modal').style.display = 'none';
         render();
         syncHeaderLeave();
+        if (window.RoomVoice) RoomVoice.reset();
       });
     },
   };
@@ -452,4 +454,367 @@ const FX = (() => {
     requestAnimationFrame(frame);
   }
   return { confetti };
+})();
+
+// 房间内实时按住发言语音系统（全游戏/等待房间共用，WebSocket 转发 PCM 音频流）
+const RoomVoice = (() => {
+  const TARGET_RATE = 16000;
+  let initialized = false;
+  let dock = null;
+  let pttBtn = null;
+  let muteBtn = null;
+  let statusEl = null;
+  let lvlEl = null;
+
+  let audioCtx = null;
+  let masterGain = null;
+  let muted = false;
+  let needsUnlock = false;
+
+  let holding = false;
+  let keyHolding = false;
+  let requestingMic = false;
+  let micStream = null;
+  let micSource = null;
+  let micProc = null;
+  let silentGain = null;
+  let idleCleanupTimer = null;
+
+  const activeSpeakers = new Map(); // seat -> { name, timer, nextTime }
+
+  function ensureAudioCtx() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = muted ? 0 : 1;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().then(() => {
+        needsUnlock = false;
+        renderDock();
+      }).catch(() => {});
+    } else {
+      needsUnlock = false;
+    }
+    return audioCtx;
+  }
+
+  function unlockAudio() {
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        needsUnlock = false;
+        renderDock();
+      }).catch(() => {});
+    } else {
+      needsUnlock = false;
+      renderDock();
+    }
+  }
+
+  function encodeInt16Base64(input, inRate, outRate) {
+    const ratio = inRate / outRate;
+    const outLen = Math.max(1, Math.floor(input.length / ratio));
+    const buf = new ArrayBuffer(outLen * 2);
+    const view = new DataView(buf);
+    let sumSq = 0;
+    for (let i = 0; i < outLen; i++) {
+      const pos = i * ratio;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const s0 = input[idx] || 0;
+      const s1 = input[Math.min(idx + 1, input.length - 1)] || s0;
+      const s = Math.max(-1, Math.min(1, s0 + (s1 - s0) * frac));
+      sumSq += s * s;
+      view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return { b64: btoa(bin), rms: Math.sqrt(sumSq / outLen) };
+  }
+
+  function decodeBase64Float32(b64) {
+    const bin = atob(b64);
+    const len = Math.floor(bin.length / 2);
+    const bytes = new Uint8Array(len * 2);
+    for (let i = 0; i < len * 2; i++) bytes[i] = bin.charCodeAt(i);
+    const view = new DataView(bytes.buffer);
+    const out = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      out[i] = view.getInt16(i * 2, true) / 0x8000;
+    }
+    return out;
+  }
+
+  function setMicTracksEnabled(on) {
+    if (!micStream) return;
+    micStream.getAudioTracks().forEach(t => { t.enabled = on; });
+  }
+
+  function cleanupCapture() {
+    clearTimeout(idleCleanupTimer);
+    idleCleanupTimer = null;
+    if (micProc) { try { micProc.disconnect(); micProc.onaudioprocess = null; } catch (_) {} micProc = null; }
+    if (micSource) { try { micSource.disconnect(); } catch (_) {} micSource = null; }
+    if (silentGain) { try { silentGain.disconnect(); } catch (_) {} silentGain = null; }
+    if (micStream) {
+      micStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+      micStream = null;
+    }
+  }
+
+  async function ensureMicPipeline() {
+    if (micStream && micProc) return true;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const hint = !window.isSecureContext
+        ? '浏览器仅在 HTTPS 或 localhost 下允许打开麦克风，请通过 HTTPS 访问后使用按住发言'
+        : '当前浏览器不支持麦克风采集';
+      toast(hint, true);
+      return false;
+    }
+    if (requestingMic) return false;
+    requestingMic = true;
+    try {
+      const ctx = ensureAudioCtx();
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      if (!ctx) return false;
+      micSource = ctx.createMediaStreamSource(micStream);
+      micProc = ctx.createScriptProcessor(2048, 1, 1);
+      silentGain = ctx.createGain();
+      silentGain.gain.value = 0;
+      micProc.onaudioprocess = (ev) => {
+        if (!holding || !Net.room()) return;
+        const input = ev.inputBuffer.getChannelData(0);
+        const { b64, rms } = encodeInt16Base64(input, ctx.sampleRate, TARGET_RATE);
+        if (lvlEl) lvlEl.style.width = Math.min(100, Math.round(rms * 360)) + '%';
+        Net.send('voiceChunk', { pcm: b64, rate: TARGET_RATE });
+      };
+      micSource.connect(micProc);
+      micProc.connect(silentGain);
+      silentGain.connect(ctx.destination);
+      return true;
+    } catch (err) {
+      toast('无法使用麦克风：请检查浏览器权限或音频设备', true);
+      cleanupCapture();
+      return false;
+    } finally {
+      requestingMic = false;
+    }
+  }
+
+  async function startTalk() {
+    if (holding || !Net.room()) return;
+    holding = true;
+    clearTimeout(idleCleanupTimer);
+    unlockAudio();
+    renderDock();
+    const ok = await ensureMicPipeline();
+    if (!ok || !holding || !Net.room()) {
+      holding = false;
+      setMicTracksEnabled(false);
+      renderDock();
+      return;
+    }
+    setMicTracksEnabled(true);
+    Net.send('voiceStart');
+    renderDock();
+  }
+
+  function stopTalk() {
+    keyHolding = false;
+    if (!holding) return;
+    holding = false;
+    setMicTracksEnabled(false);
+    if (lvlEl) lvlEl.style.width = '0%';
+    if (Net.room()) Net.send('voiceEnd');
+    clearTimeout(idleCleanupTimer);
+    idleCleanupTimer = setTimeout(() => {
+      if (!holding) cleanupCapture();
+    }, 45000);
+    renderDock();
+  }
+
+  function markSpeaker(seat, name, ttlMs) {
+    let sp = activeSpeakers.get(seat);
+    if (!sp) {
+      sp = { name: name || ('玩家' + (seat + 1)), timer: null, nextTime: 0 };
+      activeSpeakers.set(seat, sp);
+    } else if (name) {
+      sp.name = name;
+    }
+    clearTimeout(sp.timer);
+    sp.timer = setTimeout(() => {
+      activeSpeakers.delete(seat);
+      renderDock();
+      emitSpeakers();
+    }, ttlMs || 1000);
+    renderDock();
+    emitSpeakers();
+    return sp;
+  }
+
+  function emitSpeakers() {
+    const list = Array.from(activeSpeakers.entries()).map(([seat, sp]) => ({ seat, name: sp.name }));
+    window.dispatchEvent(new CustomEvent('gh-voice-speakers', { detail: list }));
+  }
+
+  function onVoiceChunk(msg) {
+    if (!Net.room() || typeof msg.pcm !== 'string') return;
+    const sp = markSpeaker(msg.fromSeat, msg.fromName, 1000);
+    if (muted) return;
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      needsUnlock = true;
+      renderDock();
+      return;
+    }
+    let samples;
+    try { samples = decodeBase64Float32(msg.pcm); } catch (_) { return; }
+    if (!samples.length) return;
+    const rate = Math.max(8000, Math.min(48000, msg.rate || TARGET_RATE));
+    const buf = ctx.createBuffer(1, samples.length, rate);
+    buf.getChannelData(0).set(samples);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(masterGain);
+    const now = ctx.currentTime;
+    if (!sp.nextTime || sp.nextTime < now - 0.02 || sp.nextTime > now + 0.45) {
+      sp.nextTime = now + 0.045;
+    }
+    src.start(sp.nextTime);
+    sp.nextTime += buf.duration;
+  }
+
+  function renderDock() {
+    if (!dock) return;
+    const inRoom = Boolean(Net.room());
+    dock.hidden = !inRoom;
+    if (!inRoom) return;
+
+    const names = Array.from(activeSpeakers.values()).map(s => s.name);
+    if (holding) {
+      statusEl.hidden = false;
+      statusEl.className = 'gh-voice-status speaking-me';
+      statusEl.textContent = '🎙️ 正在按住发言（松开结束）';
+    } else if (needsUnlock && !muted) {
+      statusEl.hidden = false;
+      statusEl.className = 'gh-voice-status unlock';
+      statusEl.textContent = '🔇 点击左侧喇叭开启语音播放';
+    } else if (names.length) {
+      statusEl.hidden = false;
+      statusEl.className = 'gh-voice-status';
+      statusEl.textContent = '🔊 ' + names.join('、') + ' 正在发言';
+    } else {
+      statusEl.hidden = true;
+      statusEl.textContent = '';
+    }
+
+    if (pttBtn) {
+      pttBtn.classList.toggle('holding', holding);
+      pttBtn.querySelector('.gh-ptt-txt').textContent = holding ? '正在发言 · 松开闭麦' : '🎙️ 按住发言';
+    }
+    if (muteBtn) {
+      muteBtn.classList.toggle('muted', muted);
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+      muteBtn.title = muted ? '已静音（点击恢复收听房间语音）' : '点击静音他人语音';
+    }
+  }
+
+  function init() {
+    if (initialized) { sync(); return; }
+    initialized = true;
+
+    dock = document.createElement('div');
+    dock.id = 'gh-voice-dock';
+    dock.className = 'gh-voice-dock';
+    dock.hidden = true;
+    dock.innerHTML =
+      '<div class="gh-voice-status" id="gh-voice-status" hidden></div>' +
+      '<div class="gh-voice-bar">' +
+      '<button type="button" class="gh-voice-mute" id="gh-voice-mute" title="点击静音/恢复语音">🔊</button>' +
+      '<button type="button" class="gh-voice-ptt" id="gh-voice-ptt" title="按住鼠标左键或按住键盘 V 键发言">' +
+      '<span class="gh-ptt-fill" id="gh-voice-lvl"></span>' +
+      '<span class="gh-ptt-txt">🎙️ 按住发言</span>' +
+      '<span class="gh-ptt-key">V</span>' +
+      '</button></div>';
+    document.body.appendChild(dock);
+
+    statusEl = document.getElementById('gh-voice-status');
+    muteBtn = document.getElementById('gh-voice-mute');
+    pttBtn = document.getElementById('gh-voice-ptt');
+    lvlEl = document.getElementById('gh-voice-lvl');
+
+    muteBtn.addEventListener('click', () => {
+      if (needsUnlock && audioCtx && audioCtx.state === 'suspended') {
+        muted = false;
+        if (masterGain) masterGain.gain.value = 1;
+        unlockAudio();
+        toast('已开启房间语音播放');
+        return;
+      }
+      muted = !muted;
+      if (masterGain) masterGain.gain.value = muted ? 0 : 1;
+      unlockAudio();
+      renderDock();
+    });
+
+    pttBtn.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      e.preventDefault();
+      try { pttBtn.setPointerCapture(e.pointerId); } catch (_) {}
+      startTalk();
+    });
+    pttBtn.addEventListener('pointerup', () => stopTalk());
+    pttBtn.addEventListener('pointercancel', () => stopTalk());
+    pttBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (!Net.room() || keyHolding) return;
+      e.preventDefault();
+      keyHolding = true;
+      startTalk();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyV' && keyHolding) stopTalk();
+    });
+    window.addEventListener('blur', () => stopTalk());
+    window.addEventListener('beforeunload', () => cleanupCapture());
+    document.addEventListener('pointerdown', () => {
+      if (audioCtx && audioCtx.state === 'suspended') unlockAudio();
+    }, { passive: true });
+
+    Net.on('voiceStart', (m) => { if (Net.room()) markSpeaker(m.fromSeat, m.fromName, 1400); });
+    Net.on('voiceChunk', onVoiceChunk);
+    Net.on('voiceEnd', (m) => {
+      const sp = activeSpeakers.get(m.fromSeat);
+      if (sp) clearTimeout(sp.timer);
+      activeSpeakers.delete(m.fromSeat);
+      renderDock();
+      emitSpeakers();
+    });
+    sync();
+  }
+
+  function sync() { renderDock(); }
+  function reset() {
+    stopTalk();
+    cleanupCapture();
+    activeSpeakers.forEach(sp => clearTimeout(sp.timer));
+    activeSpeakers.clear();
+    emitSpeakers();
+    renderDock();
+  }
+
+  return { init, sync, reset };
 })();

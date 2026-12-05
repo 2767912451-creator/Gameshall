@@ -861,3 +861,118 @@ dialog[open].panel-card {
   }
   .game-card::after { display: none; }
 }
+
+/* 房间实时按住发言浮窗 */
+.gh-voice-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.gh-voice-dock[hidden] { display: none; }
+.gh-voice-status {
+  pointer-events: auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(15, 23, 42, .88);
+  border: 1px solid rgba(255, 255, 255, .18);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .26);
+  max-width: min(78vw, 300px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gh-voice-status[hidden] { display: none; }
+.gh-voice-status.speaking-me { background: rgba(21, 128, 61, .92); }
+.gh-voice-status.unlock { background: rgba(180, 83, 9, .94); }
+.gh-voice-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, .82);
+  border: 1px solid rgba(255, 255, 255, .18);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+}
+.gh-voice-mute {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.gh-voice-mute.muted {
+  background: rgba(220, 38, 38, .35);
+  border-color: rgba(248, 113, 113, .6);
+}
+.gh-voice-ptt {
+  position: relative;
+  overflow: hidden;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform .12s, box-shadow .18s, background .18s;
+}
+.gh-voice-ptt:active { transform: scale(.97); }
+.gh-voice-ptt.holding {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, .32), 0 8px 20px rgba(22, 163, 74, .4);
+}
+.gh-ptt-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: rgba(255, 255, 255, .24);
+  transition: width 60ms linear;
+  pointer-events: none;
+}
+.gh-ptt-txt { position: relative; z-index: 1; }
+.gh-ptt-key {
+  position: relative;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .28);
+  opacity: .9;
+}
+@media (max-width: 640px) {
+  .gh-voice-dock { right: 12px; bottom: 12px; }
+  .gh-ptt-key { display: none; }
+}
