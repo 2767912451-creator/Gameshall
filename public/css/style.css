@@ -442,6 +442,20 @@ canvas.game-canvas {
   flex: 1; max-width: 240px; padding: 5px 8px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink);
 }
+.ww-custom-box {
+  background: var(--soft); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px; margin-bottom: 10px; font-size: 12px;
+}
+.ww-custom-head { margin-bottom: 8px; color: var(--accent); }
+.ww-custom-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px;
+}
+.ww-role-ctrl {
+  display: flex; align-items: center; gap: 5px; justify-content: space-between;
+  padding: 4px 7px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line);
+}
+.ww-role-ctrl span { flex: 1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ww-role-ctrl button { padding: 2px 7px; }
 .room-tip, .seat-status { color: var(--muted); }
 .seat-row, .statusbar, .log-box, .opp-card { background: var(--soft); color: var(--ink); }
 .statusbar .turn, .opp-card b { color: var(--accent); }
@@ -479,6 +493,7 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 [data-game="jungle"] { --cover-a: #276851; --cover-b: #7f9650; }
 [data-game="kittens"] { --cover-a: #b8333a; --cover-b: #e07b39; }
 [data-game="shengji"] { --cover-a: #165b49; --cover-b: #c78b2a; }
+[data-game="werewolf"] { --cover-a: #24193c; --cover-b: #8c243a; }
 .section-head { flex-wrap: wrap; }
 
 /* ---------- 大厅筛选、实时徽章与快速进房 ---------- */

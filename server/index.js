@@ -7,6 +7,7 @@ const path = require('path');
 const wslib = require('./ws');
 const { Registry, GAMES } = require('./rooms');
 const { validWordBank } = require('./games/drawing');
+const { getBoard, sanitizeCustomRoles } = require('./games/werewolf-roles');
 const { Accounts, publicAccount, readToken, sameOrigin } = require('./accounts');
 const { accountRoutes, json } = require('./account-routes');
 const { adminRoutes, feedbackRoute } = require('./admin-routes');
@@ -194,11 +195,44 @@ function dispatch(conn, msg) {
         safeSend(conn, { t: 'error', msg: '请等离线玩家返回，或移出离线玩家后开局' });
         return;
       }
-      // 自动补满机器人
-      const botNames = ['机器人甲', '机器人乙', '机器人丙', '机器人丁'];
-      const fillTo = room.meta.fillTo || room.maxSeats();
-      while (room.meta.allowBots !== false && room.players.length < fillTo) {
-        room.addBot(botNames[room.nextSeat()]);
+      // 狼人杀：面杀需 1 法官 + 板子人数；网杀按所选板子人数补齐机器人
+      const botNames = ['机器人甲', '机器人乙', '机器人丙', '机器人丁', '机器人戊', '机器人己', '机器人庚', '机器人辛', '机器人壬', '机器人癸', '机器人子', '机器人丑', '机器人寅'];
+      if (room.meta.id === 'werewolf') {
+        const boardTotal = room.boardId === 'custom'
+          ? sanitizeCustomRoles(room.customRoles).total
+          : getBoard(room.boardId).count;
+        if (boardTotal < 3) {
+          safeSend(conn, { t: 'error', msg: '自定义板子至少需要 3 个角色' });
+          return;
+        }
+        if (room.gameMode === 'face') {
+          if (room.players.length !== 1 + boardTotal) {
+            safeSend(conn, {
+              t: 'error',
+              msg: '面杀所选板子需 1 位房主法官 + ' + boardTotal + ' 名玩家（共 ' + (1 + boardTotal) + ' 人），当前房内 ' + room.players.length + ' 人',
+            });
+            return;
+          }
+        } else {
+          if (room.players.length > boardTotal) {
+            safeSend(conn, {
+              t: 'error',
+              msg: '当前房内有 ' + room.players.length + ' 人，超过所选板子（' + boardTotal + ' 人），请切换更大板子或移出多余玩家',
+            });
+            return;
+          }
+          while (room.players.length < boardTotal) {
+            const seat = room.nextSeat();
+            room.addBot(botNames[seat] || ('机器人' + (seat + 1)));
+          }
+        }
+      } else {
+        // 自动补满机器人
+        const fillTo = room.meta.fillTo || room.maxSeats();
+        while (room.meta.allowBots !== false && room.players.length < fillTo) {
+          const seat = room.nextSeat();
+          room.addBot(botNames[seat] || ('机器人' + (seat + 1)));
+        }
       }
       room.instance = new room.meta.Room(gameCtx(room));
       registry.sendRoomPlayers(room);
@@ -234,6 +268,41 @@ function dispatch(conn, msg) {
         room.gameMode = wanted;
         registry.sendRoomPlayers(room);
       }
+      break;
+    }
+    case 'setBoard': {
+      const room = currentRoom(conn);
+      if (!room || !Array.isArray(room.meta.boards)) return;
+      if (room.hostSeat !== seatOf(room, conn)) { safeSend(conn, { t: 'error', msg: '只有房主能切换板子' }); return; }
+      if (room.instance) { safeSend(conn, { t: 'error', msg: '游戏已开始，无法切换板子' }); return; }
+      const bId = String(q.boardId || '');
+      if (bId === 'custom') {
+        room.boardId = 'custom';
+      } else {
+        const b = getBoard(bId);
+        room.boardId = b.id;
+        room.sheriffEnabled = b.defaultSheriff;
+      }
+      registry.sendRoomPlayers(room);
+      break;
+    }
+    case 'setCustomRoles': {
+      const room = currentRoom(conn);
+      if (!room || !room.meta.customRolesSupported) return;
+      if (room.hostSeat !== seatOf(room, conn)) { safeSend(conn, { t: 'error', msg: '只有房主能修改自定义板子' }); return; }
+      if (room.instance) return;
+      room.customRoles = sanitizeCustomRoles(q.roles).roles;
+      room.boardId = 'custom';
+      registry.sendRoomPlayers(room);
+      break;
+    }
+    case 'setSheriff': {
+      const room = currentRoom(conn);
+      if (!room || room.meta.id !== 'werewolf') return;
+      if (room.hostSeat !== seatOf(room, conn)) return;
+      if (room.instance) return;
+      room.sheriffEnabled = Boolean(q.enabled);
+      registry.sendRoomPlayers(room);
       break;
     }
     case 'leave': {
@@ -272,6 +341,9 @@ function gameCtx(room) {
     hostSeat: () => room.hostSeat,
     wordBank: () => room.wordBank || 'daily',
     gameMode: () => room.gameMode || null,
+    boardId: () => room.boardId || null,
+    customRoles: () => room.customRoles || null,
+    sheriffEnabled: () => Boolean(room.sheriffEnabled),
     finishRound: (result, winnerSeats, round = 1) => {
       if (round <= lastSettledRound) return;
       lastSettledRound = round;

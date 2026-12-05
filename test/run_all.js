@@ -130,7 +130,7 @@ async function testLobby() {
   await a.connect();
   a.send({ t: 'hello', name: '测试甲' });
   const h = await a.wait('hello', 4000);
-  assert.strictEqual(h.games.length, 15, '15 个游戏注册');
+  assert.strictEqual(h.games.length, 16, '16 个游戏注册');
   assert(h.rooms !== undefined, '房间列表');
   assert.strictEqual(h.account, null, '游客没有账号');
   a.send({ t: 'create', game: 'xiangqi' });
@@ -844,6 +844,164 @@ async function testShengji() {
   assert(SjLogic);
 }
 
+async function testWerewolf() {
+  const { BOARDS, ROLES, sanitizeCustomRoles } = require('../server/games/werewolf-roles');
+  const WerewolfMod = require('../server/games/werewolf');
+  const WerewolfRoom = WerewolfMod.Room;
+
+  // 1) 11 套网易预设板子人数校验与自定义板子校验
+  assert.strictEqual(BOARDS.length, 11, '应包含全部 11 套网易预设板子');
+  for (const b of BOARDS) {
+    const sum = Object.values(b.roles).reduce((s, v) => s + v, 0);
+    assert.strictEqual(sum, b.count, '板子人数需匹配: ' + b.id);
+    for (const rId of Object.keys(b.roles)) {
+      assert(ROLES[rId], '存在未知角色: ' + rId);
+    }
+  }
+  const custom = sanitizeCustomRoles({ wolf: 2, wolf_king: 1, seer: 1, witch: 1, knight: 1, villager: 3 });
+  assert.strictEqual(custom.total, 9);
+
+  // 2) 网杀引擎：12人白狼王骑士局（白狼王自爆带人 / 骑士决斗 / 白痴翻牌 / 屠边判胜）
+  const boardWhite = BOARDS.find(b => b.id === 'p12_white');
+  const p12 = Array.from({ length: 12 }, (_, i) => ({ seat: i, name: 'P' + (i + 1), isBot: false, conn: {} }));
+  let finishedOnline = null;
+  const ctxOnline = {
+    room: { score: {} },
+    players: () => p12,
+    gameMode: () => 'online',
+    boardId: () => 'p12_white',
+    customRoles: () => null,
+    sheriffEnabled: () => false,
+    sendTo: () => {},
+    broadcast: () => {},
+    broadcastOthers: () => {},
+    finishRound: (payload) => { finishedOnline = payload; },
+    hostSeat: () => 0,
+    endGame: () => {},
+    destroyRoom: () => {},
+  };
+  const wwOnline = new WerewolfRoom(ctxOnline);
+  wwOnline.fastMode = true;
+  wwOnline.start();
+  assert.strictEqual(wwOnline.players.length, boardWhite.count);
+  assert.strictEqual(wwOnline.phase, 'night');
+
+  // 白狼王查杀或骑士决斗验证
+  const knightP = wwOnline.players.find(p => p.role === 'knight');
+  const wolfP = wwOnline.players.find(p => p.role === 'wolf');
+  const whiteWolfP = wwOnline.players.find(p => p.role === 'white_wolf');
+  assert(knightP && wolfP && whiteWolfP, '12人白狼王骑士局应发齐对应身份');
+
+  // 直接结束第一夜进入白天发言
+  wwOnline.resolveNightAndDawn();
+  assert.strictEqual(wwOnline.phase, 'day_speech');
+  // 骑士决斗狼人 -> 狼人倒牌直接入夜
+  wwOnline.onAction({ seat: knightP.seat }, { duel: true, targetSeat: wolfP.seat });
+  assert(!wolfP.alive, '骑士决斗狼人应使其出局');
+  assert.strictEqual(wwOnline.phase, 'night');
+
+  // 进入第2天，测试白狼王自爆带人
+  wwOnline.resolveNightAndDawn();
+  assert.strictEqual(wwOnline.phase, 'day_speech');
+  const aliveVillager = wwOnline.players.find(p => p.alive && p.role === 'villager');
+  wwOnline.onAction({ seat: whiteWolfP.seat }, { boom: true, targetSeat: aliveVillager.seat });
+  assert(!whiteWolfP.alive && !aliveVillager.alive, '白狼王自爆应双双出局');
+
+  // 杀光剩余狼人触发好人屠边获胜
+  for (const p of wwOnline.players) {
+    if (p.alive && p.role === 'wolf') p.alive = false;
+  }
+  wwOnline.checkVictory();
+  assert(finishedOnline && finishedOnline.winners.includes(knightP.seat), '所有狼人出局后好人应获胜');
+  wwOnline.destroy();
+
+  // 3) 面杀模式引擎：房主固定为法官上帝视角（无身份牌），其余玩家拿到身份且手机夜操作实时通知法官
+  const judgeSent = [];
+  let finishedFace = null;
+  const p7 = Array.from({ length: 7 }, (_, i) => ({ seat: i, name: i === 0 ? '法官房主' : '面杀玩家' + i, isBot: false, conn: {} }));
+  const ctxFace = {
+    room: { score: {} },
+    players: () => p7,
+    gameMode: () => 'face',
+    boardId: () => 'p6_std',
+    customRoles: () => null,
+    sheriffEnabled: () => false,
+    sendTo: (pl, msg) => {
+      if (pl.seat === 0 && msg.t === 'Gstate') judgeSent.push(msg);
+    },
+    broadcast: () => {},
+    broadcastOthers: () => {},
+    finishRound: (payload) => { finishedFace = payload; },
+    hostSeat: () => 0,
+    endGame: () => {},
+    destroyRoom: () => {},
+  };
+  const wwFace = new WerewolfRoom(ctxFace);
+  wwFace.start();
+  assert.strictEqual(wwFace.players.length, 6, '面杀6人局除法官外应有6名角色玩家');
+  const faceJudgeState = wwFace.buildStateForJudge();
+  assert.strictEqual(faceJudgeState.isJudge, true);
+  assert.strictEqual(faceJudgeState.players.length, 6);
+  assert(Array.isArray(faceJudgeState.nightSteps) && faceJudgeState.nightSteps.length === 3, '6人标准局夜间应包含 狼人/女巫/预言家 3 步');
+  assert(Array.isArray(faceJudgeState.facePrompts));
+
+  // 玩家手机秘密提交预言家查验，法官收到 faceSubmissions 提醒但尚未直接结算
+  const faceSeer = wwFace.players.find(p => p.role === 'seer');
+  const faceWolf = wwFace.players.find(p => p.role === 'wolf');
+  assert(faceSeer && faceWolf);
+  wwFace.onAction({ seat: faceSeer.seat }, { nightAction: { stepId: 'seer', target: faceWolf.seat } });
+  const jLatest = judgeSent[judgeSent.length - 1];
+  assert(jLatest.faceSubmissions.some(s => s.stepId === 'seer' && s.actorSeat === faceSeer.seat), '法官应实时收到玩家夜操作提醒');
+  assert.strictEqual(wwFace.nightActions.seerTarget, null, '面杀模式下应由法官确认/采纳后再写入');
+
+  // 法官采纳狼刀并推进到女巫步骤，验证法官提醒显示昨晚刀口与解毒药状态
+  wwFace.onAction({ seat: 0 }, { faceApply: { wolfTarget: faceSeer.seat } });
+  wwFace.onAction({ seat: 0 }, { faceStepNav: 'next' });
+  const jWitch = judgeSent[judgeSent.length - 1];
+  assert(jWitch.facePrompts.some(t => t.includes('解药【可用】')), '切到女巫步骤时应提醒女巫解药状态与刀口');
+  wwFace.onAction({ seat: 0 }, { faceResolveDawn: true });
+  assert(!faceSeer.alive, '天亮结算后被狼刀玩家应倒牌');
+  assert.strictEqual(wwFace.phase, 'day_speech');
+  wwFace.onAction({ seat: 0 }, { faceFinishWinner: 'good' });
+  assert(finishedFace && !finishedFace.winners.includes(faceWolf.seat), '法官宣布好人获胜应正常结算');
+  wwFace.destroy();
+
+  // 4) 联机 WS 流程测试：创建狼人杀、切换板子、网杀补机器人开局、面杀人数校验
+  const host = new WsClient(BASE);
+  try {
+    await register(host, '狼');
+    await host.connect();
+    host.send({ t: 'hello' }); await host.wait('hello');
+    host.send({ t: 'create', game: 'werewolf' });
+    const joined = await host.wait('joined');
+    assert.strictEqual(joined.game, 'werewolf');
+    assert.strictEqual(joined.gameMode, 'online');
+
+    host.send({ t: 'setBoard', boardId: 'p6_std' });
+    const rBoard = await host.wait('room');
+    assert.strictEqual(rBoard.boardId, 'p6_std');
+
+    // 切到面杀时未满 7 人（1法官+6玩家）应阻止开局，不会自动补机器人
+    host.send({ t: 'setMode', mode: 'face' });
+    await host.wait('room');
+    host.send({ t: 'start' });
+    const faceErr = await host.wait('error');
+    assert.match(faceErr.msg, /1 位房主法官.*共 7 人/);
+
+    // 切回网杀自动补齐 6 人并下发各自独立身份牌
+    host.send({ t: 'setMode', mode: 'online' });
+    await host.wait('room');
+    host.send({ t: 'start' });
+    const rStarted = await host.wait('room');
+    assert.strictEqual(rStarted.players.length, 6, '网杀6人局应自动补满6人');
+    const st = await host.wait('Gstate');
+    assert.strictEqual(st.game, 'werewolf');
+    assert(st.yourRole && st.yourRole.name, '玩家应收到自己的私密身份牌');
+  } finally {
+    host.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -862,6 +1020,7 @@ async function main() {
   await test('你画我猜与画画接龙三大词条库与选库流程', testWordBanks);
   await test('炸弹猫经典/僵尸猫双模式、复活与机器人补位', testKittens);
   await test('升级单/双副牌、杀牌调主特效、40/60/80升级与联机', testShengji);
+  await test('狼人杀网杀全板子、面杀法官上帝控台与联机', testWerewolf);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

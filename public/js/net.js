@@ -163,9 +163,17 @@ const RoomUI = (() => {
     const onlineHumans = humans.filter(p => p.online).length;
     const canStart = onlineHumans >= minHumans && (r.allowBots !== false || onlineHumans === humans.length);
     const canAddBot = r.allowBots !== false && r.players.length < (r.maxSeats || Infinity);
-    const fillTip = r.allowBots === false
+    let fillTip = r.allowBots === false
       ? '至少 ' + minHumans + ' 名在线真人才能开局。'
       : '开局时会用机器人补足 ' + (r.fillTo || 2) + ' 个座位。';
+    if (r.game === 'werewolf') {
+      const selBoard = (r.boards || []).find(b => b.id === r.boardId);
+      const customTotal = r.customRoles ? Object.values(r.customRoles).reduce((s, n) => s + (n || 0), 0) : 0;
+      const needPlayers = r.boardId === 'custom' ? customTotal : (selBoard ? selBoard.count : 9);
+      fillTip = (r.gameMode === 'face')
+        ? '面杀模式：房主自动当法官（共需 1 法官 + ' + needPlayers + ' 玩家 = ' + (1 + needPlayers) + ' 人，不自动补机器人）。'
+        : '网杀模式：共需 ' + needPlayers + ' 人，开局时不足会自动用机器人补足。';
+    }
     const rows = r.players.map(p => {
       const tag = p.isBot ? '<span class="tag bot">机器人</span>' : '';
       const kick = (isHost && p.seat !== r.host)
@@ -199,6 +207,34 @@ const RoomUI = (() => {
         bankHtml += '<div class="room-wordbank"><label for="room-mode">玩法模式</label><select id="room-mode">' + mOpts + '</select></div>';
       } else if (curMode) {
         bankHtml += '<div class="room-wordbank"><span>玩法模式</span><b>' + escapeHtml(curMode.name) + '</b></div>';
+      }
+    }
+    if (Array.isArray(r.boards) && r.boards.length) {
+      const curBoardId = r.boardId || 'p9_std';
+      const curBoard = r.boards.find(b => b.id === curBoardId);
+      const customTotal = r.customRoles ? Object.values(r.customRoles).reduce((s, n) => s + (n || 0), 0) : 0;
+      if (isHost) {
+        const bOpts = r.boards.map(b =>
+          '<option value="' + escapeHtml(b.id) + '"' + (b.id === curBoardId ? ' selected' : '') + '>' +
+          escapeHtml(b.name) + '</option>'
+        ).join('') + '<option value="custom"' + (curBoardId === 'custom' ? ' selected' : '') + '>自定义板子（' + customTotal + ' 角色）</option>';
+        bankHtml += '<div class="room-wordbank"><label for="room-board">游戏板子</label><select id="room-board">' + bOpts + '</select></div>';
+        bankHtml += '<div class="room-wordbank"><label for="room-sheriff">首日警长竞选</label>' +
+          '<input id="room-sheriff" type="checkbox"' + (r.sheriffEnabled ? ' checked' : '') + '></div>';
+        if (curBoardId === 'custom' && Array.isArray(r.wwRoles)) {
+          const roleChips = r.wwRoles.map(role => {
+            const cnt = (r.customRoles && r.customRoles[role.id]) || 0;
+            return '<div class="ww-role-ctrl"><span>' + escapeHtml(role.emoji + role.name) + '</span>' +
+              '<button type="button" class="mini" data-rc-id="' + role.id + '" data-rc-d="-1">-</button>' +
+              '<b>' + cnt + '</b>' +
+              '<button type="button" class="mini" data-rc-id="' + role.id + '" data-rc-d="1">+</button></div>';
+          }).join('');
+          bankHtml += '<div class="ww-custom-box"><div class="ww-custom-head"><b>自定义身份配比（共 ' + customTotal + ' 人）</b></div>' +
+            '<div class="ww-custom-grid">' + roleChips + '</div></div>';
+        }
+      } else {
+        const bLabel = curBoardId === 'custom' ? '自定义板子（' + customTotal + ' 人）' : (curBoard ? curBoard.name : curBoardId);
+        bankHtml += '<div class="room-wordbank"><span>游戏板子</span><b>' + escapeHtml(bLabel) + ' · ' + (r.sheriffEnabled ? '含警长' : '无警长') + '</b></div>';
       }
     }
     el.innerHTML =
@@ -249,12 +285,27 @@ const RoomUI = (() => {
     if (!el) return;
     const bankSelect = document.getElementById('room-wordbank');
     const modeSelect = document.getElementById('room-mode');
+    const boardSelect = document.getElementById('room-board');
+    const sheriffChk = document.getElementById('room-sheriff');
     const copyBtn = document.getElementById('room-copy');
     const addbot = document.getElementById('room-addbot');
     const start = document.getElementById('room-start');
     const leave = document.getElementById('room-leave');
     if (bankSelect) bankSelect.onchange = () => Net.send('setWordBank', { wordBank: bankSelect.value });
     if (modeSelect) modeSelect.onchange = () => Net.send('setMode', { mode: modeSelect.value });
+    if (boardSelect) boardSelect.onchange = () => Net.send('setBoard', { boardId: boardSelect.value });
+    if (sheriffChk) sheriffChk.onchange = () => Net.send('setSheriff', { enabled: sheriffChk.checked });
+    el.querySelectorAll('[data-rc-id]').forEach(btn => {
+      btn.onclick = () => {
+        const r = Net.room();
+        if (!r) return;
+        const nextRoles = { ...(r.customRoles || {}) };
+        const id = btn.getAttribute('data-rc-id');
+        const delta = parseInt(btn.getAttribute('data-rc-d'), 10);
+        nextRoles[id] = Math.max(0, Math.min(8, (nextRoles[id] || 0) + delta));
+        Net.send('setCustomRoles', { roles: nextRoles });
+      };
+    });
     if (copyBtn) copyBtn.onclick = copyInviteLink;
     if (addbot) addbot.onclick = () => Net.send('addBot');
     if (start) start.onclick = () => Net.send('start');

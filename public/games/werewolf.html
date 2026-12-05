@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>狼人杀 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=16">
+<link rel="stylesheet" href="/css/werewolf.css?v=1">
+</head>
+<body>
+<div class="game-wrap ww-wrap">
+  <div class="game-head">
+    <h2>🐺 狼人杀</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+
+    <!-- 玩家私密身份底牌（面杀带遮罩防偷看） -->
+    <section id="ww-role-card" class="ww-role-card" hidden></section>
+
+    <!-- 玩家/法官共用号牌区 -->
+    <ul id="ww-seats" class="ww-seats" aria-label="玩家座位"></ul>
+
+    <!-- 互动操作面板（网杀夜行动/警长/发言/投票/开枪 OR 面杀法官上帝控制台） -->
+    <section id="ww-action-panel" class="ww-panel"></section>
+
+    <div class="ww-bottom-cols">
+      <section class="ww-box">
+        <h3>📜 局势播报与历史记录</h3>
+        <div id="ww-logs" class="ww-scroll"></div>
+      </section>
+      <section id="ww-chat-box" class="ww-box">
+        <h3 id="ww-chat-title">💬 白天发言 / 聊天</h3>
+        <div id="ww-chat-list" class="ww-scroll"></div>
+        <form id="ww-chat-form" class="ww-chat-form">
+          <input id="ww-chat-input" maxlength="120" placeholder="输入发言内容…" autocomplete="off">
+          <button type="submit" class="primary mini">发送</button>
+        </form>
+        <div id="ww-wolf-chat-wrap" hidden>
+          <h4 class="ww-wolf-title">🐺 狼队密聊（仅同伙可见）</h4>
+          <div id="ww-wolf-chat-list" class="ww-scroll sm"></div>
+          <form id="ww-wolf-chat-form" class="ww-chat-form">
+            <input id="ww-wolf-chat-input" maxlength="120" placeholder="向狼同伴发密聊…" autocomplete="off">
+            <button type="submit" class="danger mini">发送</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center;max-width:520px">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;white-space:pre-line;line-height:1.65"></p>
+      <button class="primary" onclick="location.reload()">再来一局（回房间）</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=14"></script>
+<script src="/js/werewolf.js?v=1"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 // 房间管理：游戏注册表 + 房间生命周期 + 消息路由
 'use strict';
 const { WORD_BANK_LIST } = require('./games/drawing');
+const { BOARDS: WW_BOARDS, ROLES: WW_ROLES, ROLE_ORDER: WW_ROLE_ORDER, sanitizeCustomRoles } = require('./games/werewolf-roles');
 
 const GAMES = [
   require('./games/xiangqi'),
@@ -18,6 +19,7 @@ const GAMES = [
   require('./games/jungle'),
   require('./games/kittens'),
   require('./games/shengji'),
+  require('./games/werewolf'),
 ];
 
 class Room {
@@ -31,6 +33,9 @@ class Room {
     this.createdAt = Date.now();
     this.wordBank = gameMeta.wordBanks ? 'daily' : null;
     this.gameMode = Array.isArray(gameMeta.modes) && gameMeta.modes.length ? gameMeta.modes[0].id : null;
+    this.boardId = Array.isArray(gameMeta.boards) && gameMeta.boards.length ? 'p9_std' : null;
+    this.customRoles = gameMeta.customRolesSupported ? { wolf: 2, seer: 1, witch: 1, villager: 2 } : null;
+    this.sheriffEnabled = gameMeta.id === 'werewolf' ? false : null;
   }
 
   maxSeats() { return this.meta.seats; }
@@ -90,6 +95,13 @@ class Room {
     if (Array.isArray(this.meta.modes) && this.meta.modes.length) {
       state.gameMode = this.gameMode || this.meta.modes[0].id;
       state.modes = this.meta.modes;
+    }
+    if (Array.isArray(this.meta.boards) && this.meta.boards.length) {
+      state.boardId = this.boardId || 'p9_std';
+      state.boards = this.meta.boards;
+      state.customRoles = this.customRoles;
+      state.sheriffEnabled = Boolean(this.sheriffEnabled);
+      state.wwRoles = WW_ROLE_ORDER.map(id => ({ id, name: WW_ROLES[id].name, emoji: WW_ROLES[id].emoji, camp: WW_ROLES[id].camp }));
     }
     return state;
   }
