@@ -139,6 +139,12 @@ const Net = (() => {
 // 等待房间 UI：座位列表 + 房主操作（加机器人/开始/退出）
 const RoomUI = (() => {
   let el = null;
+  const COVER_EXT = {
+    xiangqi: 'webp', chess: 'webp', doudizhu: 'webp', q7w523: 'webp', tank: 'webp', bomb: 'webp',
+    drawguess: 'webp', kittens: 'webp', shengji: 'webp', werewolf: 'webp', liarsbar: 'webp',
+    avalon: 'webp', mahjong: 'webp', ludo: 'webp', snake: 'webp',
+    undercover: 'svg', drawrelay: 'svg', uno: 'svg', gomoku: 'svg', junqi: 'svg', jungle: 'svg',
+  };
 
   function render() {
     if (!el) return;
@@ -237,8 +243,13 @@ const RoomUI = (() => {
         bankHtml += '<div class="room-wordbank"><span>游戏板子</span><b>' + escapeHtml(bLabel) + ' · ' + (r.sheriffEnabled ? '含警长' : '无警长') + '</b></div>';
       }
     }
+    const coverExt = COVER_EXT[r.game];
+    const bannerHtml = coverExt
+      ? '<div class="room-art-banner" data-game="' + escapeHtml(r.game) + '"><img src="/img/covers/' + escapeHtml(r.game) + '.' + coverExt + '" alt=""></div>'
+      : '';
     el.innerHTML =
       '<div class="room-card">' +
+      bannerHtml +
       '<div class="room-head"><h3>房间 <b>' + r.id + '</b></h3>' +
       '<div class="room-head-actions">' +
       '<button class="mini" id="room-copy">📋 复制邀请链接</button>' +
@@ -318,6 +329,7 @@ const RoomUI = (() => {
   return {
     mount(element) {
       el = element;
+      if (game) document.body.dataset.gameTheme = game;
       render();
       initHeaderLeave();
       if (window.RoomVoice) RoomVoice.init();

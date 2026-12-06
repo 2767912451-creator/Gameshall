@@ -5,6 +5,12 @@ const GAME_ICONS = {
   undercover: '？', drawguess: '✎', drawrelay: '⇄', uno: '↻', gomoku: '●', junqi: '旗', jungle: '虎', kittens: '🐱', shengji: '升', werewolf: '🐺',
   liarsbar: '🔫', avalon: '🏰', mahjong: '🀄', ludo: '✈', snake: '🐍',
 };
+const COVER_EXT = {
+  xiangqi: 'webp', chess: 'webp', doudizhu: 'webp', q7w523: 'webp', tank: 'webp', bomb: 'webp',
+  drawguess: 'webp', kittens: 'webp', shengji: 'webp', werewolf: 'webp', liarsbar: 'webp',
+  avalon: 'webp', mahjong: 'webp', ludo: 'webp', snake: 'webp',
+  undercover: 'svg', drawrelay: 'svg', uno: 'svg', gomoku: 'svg', junqi: 'svg', jungle: 'svg',
+};
 const roomPanel = document.getElementById('room-panel');
 const accountPanel = document.getElementById('account-panel');
 const gameCards = document.getElementById('game-cards');
@@ -68,6 +74,17 @@ function renderCards() {
     const cover = document.createElement('span');
     cover.className = 'game-cover';
     cover.setAttribute('aria-hidden', 'true');
+    const ext = COVER_EXT[game.id];
+    if (ext) {
+      const img = document.createElement('img');
+      img.className = 'game-cover-art';
+      img.src = '/img/covers/' + game.id + '.' + ext;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.onerror = () => img.remove();
+      cover.append(img);
+    }
     const mark = document.createElement('span');
     mark.textContent = GAME_ICONS[game.id] || '✦';
     cover.append(mark);

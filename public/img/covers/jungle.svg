@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e563f"/><stop offset="1" stop-color="#769648"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <!-- 森林草地与蓝溪河道 -->
+  <path d="M0 175 Q180 130 330 185 T640 165 L640 235 Q460 265 300 215 T0 245 Z" fill="#38bdf8" stroke="#1e3a8a" stroke-width="4"/>
+  <!-- 木桥 -->
+  <rect x="275" y="152" width="90" height="82" rx="8" fill="#b45309" stroke="#451a03" stroke-width="5"/>
+  <line x1="275" y1="180" x2="365" y2="180" stroke="#451a03" stroke-width="3"/>
+  <line x1="275" y1="208" x2="365" y2="208" stroke="#451a03" stroke-width="3"/>
+  <!-- 萌系动物圆棋子（蓝狮 vs 红虎） -->
+  <g transform="translate(178 112)">
+    <circle r="54" fill="#f97316" stroke="#291d0e" stroke-width="5"/>
+    <circle r="38" fill="#fef3c7" stroke="#291d0e" stroke-width="4"/>
+    <text x="0" y="14" text-anchor="middle" font-size="38" font-weight="900" fill="#9a3412">狮</text>
+  </g>
+  <g transform="translate(466 254)">
+    <circle r="54" fill="#2563eb" stroke="#172554" stroke-width="5"/>
+    <circle r="38" fill="#dbeafe" stroke="#172554" stroke-width="4"/>
+    <text x="0" y="14" text-anchor="middle" font-size="38" font-weight="900" fill="#1e3a8a">虎</text>
+  </g>
+  <g transform="translate(485 95)">
+    <circle r="34" fill="#f59e0b" stroke="#451a03" stroke-width="4"/>
+    <text x="0" y="12" text-anchor="middle" font-size="28" font-weight="900" fill="#451a03">鼠</text>
+  </g>
+</svg>

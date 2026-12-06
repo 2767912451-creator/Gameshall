@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b4299"/><stop offset="1" stop-color="#e37c5c"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="520" cy="70" r="95" fill="#fde68a" opacity="0.28"/>
+  <!-- 接龙折叠画卷 -->
+  <g transform="translate(74 82)">
+    <polygon points="0,30 140,8 140,192 0,214" fill="#fffbeb" stroke="#291d3a" stroke-width="5" stroke-linejoin="round"/>
+    <polygon points="140,8 280,34 280,218 140,192" fill="#fef3c7" stroke="#291d3a" stroke-width="5" stroke-linejoin="round"/>
+    <polygon points="280,34 420,10 420,194 280,218" fill="#fffbeb" stroke="#291d3a" stroke-width="5" stroke-linejoin="round"/>
+    <!-- 涂鸦太阳与猫 -->
+    <circle cx="70" cy="96" r="28" fill="#fbbf24" stroke="#291d3a" stroke-width="4"/>
+    <path d="M180 120 Q210 70 240 120 Q210 155 180 120 Z" fill="#fb7185" stroke="#291d3a" stroke-width="4"/>
+    <path d="M322 130 Q350 65 385 110 T400 140" fill="none" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="352" cy="78" r="10" fill="#34d399" stroke="#291d3a" stroke-width="3.5"/>
+  </g>
+  <!-- 接龙箭头与彩色铅笔 -->
+  <path d="M150 64 Q260 22 365 62" fill="none" stroke="#fde047" stroke-width="7" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <g transform="translate(502 125) rotate(22)">
+    <rect x="0" y="0" width="24" height="142" rx="5" fill="#f59e0b" stroke="#291d3a" stroke-width="4"/>
+    <polygon points="0,142 24,142 12,172" fill="#fde68a" stroke="#291d3a" stroke-width="4"/>
+    <polygon points="8,162 16,162 12,172" fill="#291d3a"/>
+  </g>
+</svg>

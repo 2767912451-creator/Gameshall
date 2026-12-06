@@ -158,8 +158,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .lobby { width: min(100% - 48px, 1230px); margin: 0 auto; padding: 4px 0 56px; }
 .hero {
-  position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; align-items: center;
-  min-height: 345px; overflow: hidden; border-radius: 27px; padding: 39px clamp(25px, 5.2vw, 76px);
+  position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1.08fr; align-items: center; gap: 28px;
+  min-height: 345px; overflow: hidden; border-radius: 27px; padding: 34px clamp(24px, 4.4vw, 60px);
   background: var(--hero-bg); color: var(--hero-ink); box-shadow: var(--shadow);
 }
 .hero-copy { z-index: 1; }
@@ -171,7 +171,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .hero h1 { font-size: clamp(2.6rem, 5vw, 4.5rem); line-height: 1.05; margin: 12px 0; letter-spacing: -.065em; font-weight: 900; }
 .hero-intro { color: var(--hero-muted); font-size: .95rem; line-height: 1.7; margin-bottom: 20px; }
 .hero .button-link { padding: 10px 17px; }
-.hero-scene { position: absolute; inset: 0 0 0 48%; pointer-events: none; }
+.hero-scene {
+  position: relative; z-index: 1; width: 100%; aspect-ratio: 16 / 9.5;
+  border-radius: 20px; overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, .36);
+  box-shadow: 0 18px 40px rgba(24, 12, 36, .3);
+  background: rgba(255, 255, 255, .08);
+}
+.hero-art {
+  width: 100%; height: 100%; display: block; object-fit: cover;
+  transition: transform .6s cubic-bezier(.22, 1, .36, 1);
+}
+.hero:hover .hero-art { transform: scale(1.03); }
 .scene-sun {
   position: absolute; width: 52%; max-width: 280px; aspect-ratio: 1; border-radius: 50%;
   top: 8%; left: 26%; background: var(--scene-sun); opacity: .83;
@@ -238,7 +249,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .game-card:hover { transform: translateY(-3px); }
 .game-cover {
   display: grid; place-items: center; position: relative; isolation: isolate;
-  min-height: 106px; align-self: stretch; overflow: hidden;
+  aspect-ratio: 16 / 9; min-height: 126px; align-self: stretch; overflow: hidden;
   background: radial-gradient(circle at 74% 28%, #ffffff2d, transparent 42%), linear-gradient(128deg, var(--cover-a), var(--cover-b));
 }
 .game-cover::before {
@@ -246,13 +257,33 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   background: repeating-linear-gradient(90deg, transparent 0 23px, #ffffff2b 24px 25px), repeating-linear-gradient(0deg, transparent 0 23px, #ffffff2b 24px 25px);
   transform: rotate(-24deg);
 }
+.game-cover:has(.game-cover-art)::before { display: none; }
+.game-cover-art {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; z-index: 0;
+  transition: transform .38s cubic-bezier(.22, 1, .36, 1);
+}
+.game-card:hover .game-cover-art { transform: scale(1.06); }
+.game-cover:has(.game-cover-art)::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 42%;
+  background: linear-gradient(to top, rgba(15, 10, 24, .38), transparent);
+  z-index: 1; pointer-events: none;
+}
 .game-cover span {
   display: grid; place-items: center; border-radius: 19px;
   width: 68px; height: 68px; transform: rotate(-11deg);
   background: #ffffff30; border: 1px solid #ffffff72; box-shadow: 0 5px 0 #1e102734;
   color: #fff; text-shadow: 0 2px 5px #0007;
-  font-size: 2.6rem; font-weight: 900;
+  font-size: 2.6rem; font-weight: 900; position: relative; z-index: 2;
 }
+.game-cover:has(.game-cover-art) span {
+  position: absolute; right: 10px; bottom: 8px;
+  width: 34px; height: 34px; border-radius: 10px; transform: rotate(-6deg);
+  font-size: 1.15rem; background: rgba(18, 12, 28, .62);
+  border: 1px solid rgba(255, 255, 255, .45); backdrop-filter: blur(4px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .28);
+}
+.game-cover .room-pill { position: relative; z-index: 3; }
 [data-game="xiangqi"] { --cover-a: #a8394f; --cover-b: #da7841; }
 [data-game="chess"] { --cover-a: #363178; --cover-b: #826bd0; }
 [data-game="doudizhu"] { --cover-a: #116954; --cover-b: #4b9e66; }
@@ -308,10 +339,8 @@ dialog::backdrop { background: #18102995; }
   .site-header, .lobby { width: calc(100% - 28px); }
   .site-header { min-height: 66px; gap: 9px; }
   .site-nav { display: none; }
-  .hero { min-height: 300px; grid-template-columns: 1fr; padding: 26px; }
-  .hero-scene { left: 53%; }
-  .controller { top: 42%; width: 89%; left: 0; border-width: 3px; }
-  .controller-buttons { box-shadow: 0 2px 0 #0004, 10px 9px 0 #f487b4; }
+  .hero { min-height: auto; grid-template-columns: 1fr; gap: 18px; padding: 24px; }
+  .hero-scene { aspect-ratio: 16 / 9; }
   .lobby-body { grid-template-columns: 1fr; margin-top: 22px; }
   .hero h1 { font-size: clamp(2rem, 8vw, 3.15rem); }
 }
@@ -321,8 +350,7 @@ dialog::backdrop { background: #18102995; }
   .brand > span { width: 24px; height: 24px; }
   .header-actions { gap: 4px; }
   .header-actions button, .theme-control select { padding: 6px; font-size: .75rem; }
-  .hero { padding: 21px; min-height: 275px; }
-  .hero-scene { opacity: .72; }
+  .hero { padding: 20px; }
   .hero-intro { font-size: .83rem; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -338,8 +366,22 @@ dialog::backdrop { background: #18102995; }
 /* 等待房间 */
 #roombar { display: none; justify-content: center; padding: 30px 0; }
 .room-card {
-  background: #223348; border: 1px solid #46647f; border-radius: 14px; padding: 20px 26px;
-  min-width: 340px;
+  background: #223348; border: 1px solid #46647f; border-radius: 16px; padding: 20px 26px;
+  min-width: 340px; max-width: 620px; width: min(100%, 620px); overflow: hidden;
+}
+.room-art-banner {
+  margin: -20px -26px 14px; height: 138px; overflow: hidden; position: relative;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+}
+.room-art-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.room-art-banner::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(16, 24, 38, .62), transparent 58%);
+  pointer-events: none;
+}
+body[data-game-theme] {
+  background-image: radial-gradient(circle at 82% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 52%),
+    radial-gradient(circle at 12% 108%, color-mix(in srgb, var(--accent-2, var(--accent)) 12%, transparent), transparent 48%);
 }
 .room-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .room-head h3 { font-size: 18px; }
