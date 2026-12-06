@@ -130,7 +130,7 @@ async function testLobby() {
   await a.connect();
   a.send({ t: 'hello', name: '测试甲' });
   const h = await a.wait('hello', 4000);
-  assert.strictEqual(h.games.length, 16, '16 个游戏注册');
+  assert.strictEqual(h.games.length, 21, '21 个游戏注册');
   assert(h.rooms !== undefined, '房间列表');
   assert.strictEqual(h.account, null, '游客没有账号');
   a.send({ t: 'create', game: 'xiangqi' });
@@ -1157,6 +1157,143 @@ async function testRoomVoice() {
   }
 }
 
+async function testFiveNewGames() {
+  const LiarsBar = require('../server/games/liarsbar').Room;
+  const AvalonMod = require('../server/games/avalon');
+  const Avalon = AvalonMod.Room;
+  const { Room: MahjongRoom, analyzeHu } = require('../server/games/mahjong');
+  const Ludo = require('../server/games/ludo').Room;
+  const Snake = require('../server/games/snake').Room;
+
+  const mkCtx = (list, mode) => {
+    let finished = null;
+    const ctx = {
+      room: { score: {} },
+      players: () => list,
+      gameMode: () => mode || null,
+      sendTo: () => {},
+      broadcast: () => {},
+      broadcastOthers: () => {},
+      finishRound: (p) => { finished = p; },
+      hostSeat: () => 0,
+      endGame: () => {},
+      destroyRoom: () => {},
+      getFinished: () => finished,
+    };
+    return ctx;
+  };
+
+  // 1) 骗子酒馆：扑克牌开牌 + 大话骰开骰 + 必中子弹淘汰
+  const p4 = [0, 1, 2, 3].map(i => ({ seat: i, name: '酒客' + i, isBot: false, conn: {} }));
+  const ctxLb = mkCtx(p4, 'cards');
+  const lb = new LiarsBar(ctxLb);
+  lb.fastMode = true;
+  lb.start();
+  lb.targetRank = 'A';
+  lb.players[0].hand = ['Q', 'K', 'Q', 'K', 'Q'];
+  lb.players[0].bulletPos = 0; // 第1枪必中
+  lb.players[1].hand = ['A', 'A', 'K', 'Q', 'K'];
+  lb.onAction({ seat: 0 }, { play: [0] }); // 吹牛打出 Q 声称 A
+  lb.onAction({ seat: 1 }, { challenge: true });
+  assert.strictEqual(lb.players[0].alive, false, '骗子酒馆被抓吹牛且首枪命中应淘汰');
+  lb.destroy();
+
+  const ctxDice = mkCtx(p4, 'dice');
+  const lbD = new LiarsBar(ctxDice);
+  lbD.fastMode = true;
+  lbD.start();
+  lbD.players.forEach(p => { p.dice = [2, 3, 4, 5, 6]; p.bulletPos = 0; });
+  lbD.onAction({ seat: 0 }, { bid: { count: 10, face: 6 } });
+  lbD.onAction({ seat: 1 }, { challenge: true });
+  assert.strictEqual(lbD.players[0].alive, false, '大话骰虚报数量开骰后应受惩罚');
+  lbD.destroy();
+
+  // 2) 阿瓦隆：6人局任务推进 + 刺客刺杀梅林翻盘
+  const p6 = [0, 1, 2, 3, 4, 5].map(i => ({ seat: i, name: '骑士' + i, isBot: false, conn: {} }));
+  const ctxAv = mkCtx(p6);
+  const av = new Avalon(ctxAv);
+  av.fastMode = true;
+  av.start();
+  assert.strictEqual(av.missionSizes[0], 2);
+  const assassin = av.players.find(p => p.role === 'assassin');
+  const merlin = av.players.find(p => p.role === 'merlin');
+  assert(assassin && merlin);
+  // 模拟3轮任务均成功进入刺杀阶段
+  for (let r = 0; r < 3; r++) {
+    const need = av.missionSizes[r];
+    const team = av.players.slice(0, need).map(p => p.seat);
+    av.onAction({ seat: av.players[av.leaderIdx].seat }, { propose: team });
+    p6.forEach(x => av.onAction({ seat: x.seat }, { vote: true }));
+    team.forEach(s => av.onAction({ seat: s }, { quest: true }));
+  }
+  assert.strictEqual(av.phase, 'assassinate', '蓝方赢3轮任务后应进入刺客刺杀梅林阶段');
+  av.onAction({ seat: assassin.seat }, { assassinate: merlin.seat });
+  assert(ctxAv.getFinished() && ctxAv.getFinished().winnerCamp === 'evil', '刺中梅林后红方应反败为胜');
+  av.destroy();
+
+  // 3) 北方麻将：推倒胡 / 带混儿(含8+9+混) / 东北经典平胡算番 + 136张开局出牌
+  const huTui = analyzeHu([0, 1, 2, 9, 10, 11, 18, 19, 20, 27, 27, 27, 31, 31], [], -1, 'tui', { zimo: true });
+  assert(huTui && huTui.fan === 2, '推倒胡自摸应为2番');
+  const huHun89 = analyzeHu([7, 8, 33, 9, 10, 11, 18, 19, 20, 27, 27, 27, 31, 31], [], 33, 'hun', {}); // 白板(33)作混，搭配8万(7)+9万(8)成789万
+  assert(huHun89, '北方带混儿 8万+9万+1张混儿 应能顺畅拆解胡牌');
+  const huSeven = analyzeHu([0, 0, 2, 2, 4, 4, 6, 6, 8, 8, 12, 12, 14, 14], [], -1, 'pinghu', {}); // 全万条清一色? 含条子故门前清+七小对
+  assert(huSeven && huSeven.tags.includes('七小对'), '经典平胡应支持七小对');
+
+  const ctxMj = mkCtx(p4, 'hun');
+  const mj = new MahjongRoom(ctxMj);
+  mj.fastMode = true;
+  mj.start();
+  assert.strictEqual(mj.players[0].hand.length, 14, '庄家开局应摸齐 14 张牌');
+  assert(mj.hunCode >= 0 && mj.hunCode <= 33, '带混儿模式应翻出有效混儿牌');
+  mj.destroy();
+
+  // 4) 飞行棋：6点出库、同色跳(+4)、超级航线(+12)、撞机与反弹
+  const ctxLu = mkCtx(p4);
+  const lu = new Ludo(ctxLu);
+  lu.fastMode = true;
+  lu.start();
+  const simTakeoff = lu.simulateLanding(lu.players[0], -1, 6);
+  assert.strictEqual(simTakeoff.newProg, 0, '掷6应起飞至0格');
+  const simJump = lu.simulateLanding(lu.players[0], 0, 4); // 落第4格(同色)跳至8
+  assert.strictEqual(simJump.newProg, 8, '同色格应触发向前连跳 +4');
+  const simShort = lu.simulateLanding(lu.players[0], 12, 4); // 落16格飞越超级航线至28
+  assert.strictEqual(simShort.newProg, 28);
+  assert.strictEqual(simShort.shortcut, true);
+  const simBounce = lu.simulateLanding(lu.players[0], 54, 5); // 54+5=59 -> 反弹回53
+  assert.strictEqual(simBounce.newProg, 53, '超出终点应正确反弹');
+  lu.destroy();
+
+  // 5) 贪吃蛇大乱斗：初始化、喂豆加分与击杀爆豆结算
+  const ctxSn = mkCtx(p4);
+  const sn = new Snake(ctxSn);
+  sn.start();
+  assert.strictEqual(sn.snakes.length, 4);
+  assert(sn.foods.length >= 100);
+  sn.snakes[0].score = 152;
+  sn.killSnake(sn.snakes[1], sn.snakes[0]); // +12分突破160称霸
+  assert(ctxSn.getFinished() && ctxSn.getFinished().winners.includes(0), '达到目标分数应结算贪吃蛇获胜');
+  sn.destroy();
+
+  // 6) 联机创建房间与页面可访问校验
+  const c = new WsClient(BASE);
+  try {
+    await register(c, '五游');
+    await c.connect();
+    c.send({ t: 'hello' }); await c.wait('hello');
+    for (const [game, expectedFill] of [['liarsbar', 4], ['avalon', 6], ['mahjong', 4], ['ludo', 4], ['snake', 6]]) {
+      c.send({ t: 'create', game });
+      await c.wait('joined');
+      c.send({ t: 'start' });
+      const rStart = await c.wait('room');
+      assert.strictEqual(rStart.players.length, expectedFill, game + ' 自动补满人数不符');
+      c.send({ t: 'leave' });
+      await c.wait('left');
+    }
+  } finally {
+    c.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -1177,6 +1314,7 @@ async function main() {
   await test('升级单/双副牌、杀牌调主特效、40/60/80升级与联机', testShengji);
   await test('狼人杀网杀全板子、面杀法官上帝控台与联机', testWerewolf);
   await test('房间实时语音按住发言转发与房间隔离', testRoomVoice);
+  await test('五大新游戏（骗子酒馆/阿瓦隆/北方麻将/飞行棋/贪吃蛇大乱斗）', testFiveNewGames);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

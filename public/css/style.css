@@ -494,6 +494,11 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 [data-game="kittens"] { --cover-a: #b8333a; --cover-b: #e07b39; }
 [data-game="shengji"] { --cover-a: #165b49; --cover-b: #c78b2a; }
 [data-game="werewolf"] { --cover-a: #24193c; --cover-b: #8c243a; }
+[data-game="liarsbar"] { --cover-a: #581c1c; --cover-b: #b45309; }
+[data-game="avalon"] { --cover-a: #1e3a8a; --cover-b: #7c3aed; }
+[data-game="mahjong"] { --cover-a: #065f46; --cover-b: #ca8a04; }
+[data-game="ludo"] { --cover-a: #b91c1c; --cover-b: #2563eb; }
+[data-game="snake"] { --cover-a: #0f766e; --cover-b: #16a34a; }
 .section-head { flex-wrap: wrap; }
 
 /* ---------- 大厅筛选、实时徽章与快速进房 ---------- */

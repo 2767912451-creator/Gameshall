@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>骗子酒馆 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=17">
+<style>
+  .lb-wrap { max-width: 980px; }
+  .lb-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; list-style: none; padding: 0; margin: 10px 0; }
+  .lb-seat { padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 2px solid var(--line); }
+  .lb-seat.turn { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .lb-seat.dead { opacity: .48; background: color-mix(in srgb, var(--surface) 60%, #7f1d1d); }
+  .lb-table { background: radial-gradient(circle at top, color-mix(in srgb, #7c2d12 36%, var(--surface)), var(--surface)); border: 1px solid var(--line); border-radius: 16px; padding: 16px; text-align: center; margin: 12px 0; }
+  .lb-main-card { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 88px; border-radius: 10px; background: #fff; color: #b91c1c; font-size: 30px; font-weight: 900; border: 2px solid #fca5a5; box-shadow: 0 6px 18px rgba(0,0,0,.22); margin: 8px 0; }
+  .lb-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0; }
+  .lb-card { width: 68px; height: 96px; border-radius: 10px; border: 2px solid #cbd5e1; background: #fff; color: #1e293b; font-size: 22px; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform .15s, border-color .15s; }
+  .lb-card.joker { color: #9333ea; border-color: #c084fc; }
+  .lb-card.sel { transform: translateY(-14px); border-color: var(--accent); box-shadow: 0 8px 18px rgba(0,0,0,.25); }
+  .lb-dice-row { display: flex; justify-content: center; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
+  .lb-die { width: 50px; height: 50px; border-radius: 10px; background: #fff; color: #0f172a; border: 2px solid #94a3b8; font-size: 24px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
+  .lb-die.wild { border-color: #f59e0b; color: #d97706; background: #fffbeb; }
+  .lb-reveal { margin: 10px auto; padding: 10px 14px; border-radius: 10px; background: rgba(185, 28, 28, .12); border: 1px solid rgba(239, 68, 68, .35); max-width: 640px; font-size: 13.5px; }
+  .lb-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; align-items: center; }
+</style>
+</head>
+<body>
+<div class="game-wrap lb-wrap">
+  <div class="game-head">
+    <h2>🔫 骗子酒馆</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <ul id="lb-seats" class="lb-seats"></ul>
+    <div id="lb-table" class="lb-table"></div>
+    <div id="lb-my-zone"></div>
+    <div class="log-box" id="lb-logs" style="margin-top:12px"></div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;white-space:pre-line"></p>
+      <button class="primary" onclick="location.reload()">再来一局</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=15"></script>
+<script src="/js/liarsbar.js?v=1"></script>
+</body>
+</html>

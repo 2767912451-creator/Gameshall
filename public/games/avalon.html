@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阿瓦隆 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=17">
+<style>
+  .av-wrap { max-width: 1020px; }
+  .av-role-card { padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .av-missions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+  .av-ms { width: 84px; padding: 10px 6px; border-radius: 12px; text-align: center; border: 2px solid var(--line); background: var(--surface); font-size: 13px; }
+  .av-ms.cur { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+  .av-ms.ok { background: color-mix(in srgb, #16a34a 22%, var(--surface)); border-color: #22c55e; }
+  .av-ms.fail { background: color-mix(in srgb, #dc2626 22%, var(--surface)); border-color: #ef4444; }
+  .av-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 10px 0; }
+  .av-seat { padding: 10px; border-radius: 10px; background: var(--surface); border: 2px solid var(--line); font-size: 13px; }
+  .av-seat.leader { border-color: #f59e0b; }
+  .av-seat.onteam { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+  .av-panel { padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); margin: 10px 0; }
+  .av-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .av-grid button.picked { outline: 3px solid var(--accent); font-weight: 800; }
+  .av-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  @media (max-width: 720px) { .av-cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="game-wrap av-wrap">
+  <div class="game-head">
+    <h2>🏰 阿瓦隆</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <div id="av-role" class="av-role-card"></div>
+    <div id="av-missions" class="av-missions"></div>
+    <ul id="av-seats" class="av-seats"></ul>
+    <div id="av-panel" class="av-panel"></div>
+    <div class="av-cols">
+      <div class="log-box" id="av-logs"></div>
+      <div>
+        <div class="log-box" id="av-chat"></div>
+        <form id="av-chat-form" style="display:flex;gap:6px;margin-top:6px">
+          <input id="av-chat-in" maxlength="120" placeholder="语音或在此输入讨论发言…" autocomplete="off" style="flex:1">
+          <button type="submit" class="primary mini">发言</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center;max-width:520px">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;white-space:pre-line;line-height:1.6"></p>
+      <button class="primary" onclick="location.reload()">再来一局</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=15"></script>
+<script src="/js/avalon.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>飞行棋 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=17">
+<style>
+  .ludo-layout { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+  .ludo-board { border-radius: 14px; background: #fff; box-shadow: var(--shadow); max-width: 100%; height: auto; cursor: pointer; }
+  .ludo-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .ludo-dice { font-size: 38px; text-align: center; padding: 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .ludo-planes { display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (max-width: 820px) { .ludo-layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="game-wrap" style="max-width:980px">
+  <div class="game-head">
+    <h2>✈️ 飞行棋</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <div class="ludo-layout">
+      <canvas id="ludo-canvas" class="ludo-board" width="540" height="540"></canvas>
+      <div class="ludo-panel">
+        <div class="ludo-dice" id="ludo-dice">🎲 -</div>
+        <button type="button" id="ludo-roll" class="primary" style="width:100%">🎲 掷骰子</button>
+        <div id="ludo-move-box" class="ludo-planes"></div>
+        <div id="ludo-scores" style="font-size:13px"></div>
+        <div class="log-box" id="ludo-logs"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px"></p>
+      <button class="primary" onclick="location.reload()">再来一局</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=15"></script>
+<script src="/js/ludo.js?v=1"></script>
+</body>
+</html>

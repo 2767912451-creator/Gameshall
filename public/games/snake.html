@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贪吃蛇大乱斗 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=17">
+<style>
+  .sn-wrap { max-width: 1060px; }
+  .sn-layout { display: grid; grid-template-columns: 1fr 240px; gap: 14px; align-items: start; }
+  .sn-canvas { width: 100%; height: auto; border-radius: 14px; background: #090d1a; border: 2px solid var(--line); box-shadow: var(--shadow); touch-action: none; cursor: crosshair; }
+  .sn-side { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .sn-board { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .sn-row { display: flex; justify-content: space-between; align-items: center; }
+  .sn-boost-btn { width: 100%; padding: 14px; font-weight: 900; border-radius: 12px; touch-action: none; user-select: none; }
+  @media (max-width: 820px) { .sn-layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="game-wrap sn-wrap">
+  <div class="game-head">
+    <h2>🐍 贪吃蛇大乱斗</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">操作：移动鼠标 / 手指滑动 / 方向键(WASD)控制方向 · 按住 空格 / 左键 / 加速按钮 冲刺（先到 160 分或时间结束最高分胜）</div>
+    <div class="sn-layout">
+      <canvas id="sn-canvas" class="sn-canvas" width="760" height="520"></canvas>
+      <div class="sn-side">
+        <b>🏆 实时积分榜</b>
+        <div id="sn-board" class="sn-board"></div>
+        <button type="button" id="sn-boost" class="primary sn-boost-btn">⚡ 按住加速冲刺</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px"></p>
+      <button class="primary" onclick="location.reload()">再来一局</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=15"></script>
+<script src="/js/snake.js?v=1"></script>
+</body>
+</html>

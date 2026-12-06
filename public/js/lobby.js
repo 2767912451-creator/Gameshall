@@ -3,6 +3,7 @@
 const GAME_ICONS = {
   xiangqi: '帥', chess: '♞', doudizhu: '♠', q7w523: '7', tank: '▣', bomb: '✹',
   undercover: '？', drawguess: '✎', drawrelay: '⇄', uno: '↻', gomoku: '●', junqi: '旗', jungle: '虎', kittens: '🐱', shengji: '升', werewolf: '🐺',
+  liarsbar: '🔫', avalon: '🏰', mahjong: '🀄', ludo: '✈', snake: '🐍',
 };
 const roomPanel = document.getElementById('room-panel');
 const accountPanel = document.getElementById('account-panel');

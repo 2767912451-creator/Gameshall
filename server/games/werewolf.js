@@ -169,6 +169,10 @@ class WerewolfRoom {
     return this.players.find(p => p.seat === seat) || null;
   }
 
+  hasSeat(s) {
+    return typeof s === 'number' && s >= 0;
+  }
+
   pLabel(p) {
     return p ? p.no + '号 ' + p.name : '未知';
   }
@@ -292,7 +296,7 @@ class WerewolfRoom {
     const step = this.nightSteps[this.faceStepIdx];
     const tips = [];
     const na = this.nightActions;
-    const wolvesKilled = na.wolfTarget && na.wolfTarget > 0 ? this.pBySeat(na.wolfTarget) : null;
+    const wolvesKilled = this.hasSeat(na.wolfTarget) ? this.pBySeat(na.wolfTarget) : null;
     if (step) {
       if (step.id === 'witch') {
         const w = this.players.find(p => p.role === 'witch');
@@ -300,19 +304,19 @@ class WerewolfRoom {
           ? '今晚狼人袭击了 ' + this.pLabel(wolvesKilled) + '（请比手势告诉女巫倒牌对象）'
           : '今晚狼人空刀，无人倒牌');
         if (w) tips.push('女巫当前：解药' + (w.hasAntidote ? '【可用】' : '【已用完】') + ' · 毒药' + (w.hasPoison ? '【可用】' : '【已用完】'));
-      } else if (step.id === 'seer' && na.seerTarget) {
+      } else if (step.id === 'seer' && this.hasSeat(na.seerTarget)) {
         const tgt = this.pBySeat(this.mapNightTarget(na.seerTarget));
         if (tgt) {
           const looksWolf = this.isWolfCamp(tgt) && tgt.role !== 'mech_wolf';
           tips.push('预言家查验 ' + this.pLabel(tgt) + ' → 结果为【' + (looksWolf ? '🐺 狼人' : '😇 好人') + '】');
         }
-      } else if (step.id === 'psychic' && na.psychicTarget) {
+      } else if (step.id === 'psychic' && this.hasSeat(na.psychicTarget)) {
         const tgt = this.pBySeat(this.mapNightTarget(na.psychicTarget));
         if (tgt) tips.push('通灵师查验 ' + this.pLabel(tgt) + ' → 真实身份是【' + ROLES[tgt.role].name + '】');
-      } else if (step.id === 'guard' && this.lastGuardTarget) {
+      } else if (step.id === 'guard' && this.hasSeat(this.lastGuardTarget)) {
         const lg = this.pBySeat(this.lastGuardTarget);
         if (lg) tips.push('提醒：守卫昨晚已守过 ' + this.pLabel(lg) + '，今晚不能连续守他');
-      } else if (step.id === 'dreamer' && this.lastDreamTarget) {
+      } else if (step.id === 'dreamer' && this.hasSeat(this.lastDreamTarget)) {
         const ld = this.pBySeat(this.lastDreamTarget);
         if (ld) tips.push('提醒：摄梦人昨晚梦过 ' + this.pLabel(ld) + '，今晚若再梦他将直接梦死');
       } else if (step.id === 'alchemist_fog') {
@@ -328,7 +332,7 @@ class WerewolfRoom {
       } else if (step.id === 'wolf_crow') {
         tips.push('🪶 狼鸦之爪已觉醒，今晚可发动无视防御的【鸦爪绝杀】带走 1 人');
       } else if (step.id === 'gargoyle') {
-        if (this.lastGargoyleTarget) {
+        if (this.hasSeat(this.lastGargoyleTarget)) {
           const lg = this.pBySeat(this.lastGargoyleTarget);
           if (lg) tips.push('提醒：石像鬼昨晚查验过 ' + this.pLabel(lg) + '，今晚不可连续查同一人');
         }
@@ -415,7 +419,7 @@ class WerewolfRoom {
 
   // ==================== 夜晚结算（网杀 & 面杀共用核心物理法则） ====================
   mapNightTarget(seat) {
-    if (!seat || !this.nightActions.magicianPair) return seat;
+    if (!this.hasSeat(seat) || !this.nightActions.magicianPair) return seat;
     const [a, b] = this.nightActions.magicianPair;
     if (seat === a) return b;
     if (seat === b) return a;
@@ -424,12 +428,12 @@ class WerewolfRoom {
 
   resolveNightDeaths() {
     const na = this.nightActions;
-    const guardT = na.guardTarget ? this.mapNightTarget(na.guardTarget) : null;
-    const dreamT = na.dreamTarget ? this.mapNightTarget(na.dreamTarget) : null;
-    const wolfT = (na.wolfTarget && na.wolfTarget > 0) ? this.mapNightTarget(na.wolfTarget) : null;
-    const crowT = (na.crowTarget && na.crowTarget > 0) ? this.mapNightTarget(na.crowTarget) : null;
-    const poisonT = na.witchPoison ? this.mapNightTarget(na.witchPoison) : null;
-    const seerT = na.seerTarget ? this.mapNightTarget(na.seerTarget) : null;
+    const guardT = this.hasSeat(na.guardTarget) ? this.mapNightTarget(na.guardTarget) : null;
+    const dreamT = this.hasSeat(na.dreamTarget) ? this.mapNightTarget(na.dreamTarget) : null;
+    const wolfT = this.hasSeat(na.wolfTarget) ? this.mapNightTarget(na.wolfTarget) : null;
+    const crowT = this.hasSeat(na.crowTarget) ? this.mapNightTarget(na.crowTarget) : null;
+    const poisonT = this.hasSeat(na.witchPoison) ? this.mapNightTarget(na.witchPoison) : null;
+    const seerT = this.hasSeat(na.seerTarget) ? this.mapNightTarget(na.seerTarget) : null;
 
     const deadList = []; // [{ seat, cause }]
     const markDead = (seat, cause) => {
@@ -439,7 +443,7 @@ class WerewolfRoom {
     };
 
     // 1. 狼刀 + 守卫 + 女巫/炼金魔女解药 + 摄梦人免疫（含同守同救奶穿！）
-    if (wolfT) {
+    if (wolfT !== null) {
       const milkDoubleKill = (guardT === wolfT && na.witchSave);
       if (milkDoubleKill) {
         markDead(wolfT, 'milk_穿'); // 同守同救奶穿必死
@@ -454,18 +458,18 @@ class WerewolfRoom {
     }
 
     // 1b. 狼鸦之爪觉醒绝杀（无视守护/解药/梦游防御）
-    if (crowT) {
+    if (crowT !== null) {
       markDead(crowT, 'wolf_crow');
     }
 
     // 1c. 第2晚起：纯白之女查中狼人直接出局；狼巫查中纯白之女直接出局（不受守护/解药保护）
-    if (this.day >= 2 && na.pureWhiteTarget) {
+    if (this.day >= 2 && this.hasSeat(na.pureWhiteTarget)) {
       const pwTarget = this.pBySeat(this.mapNightTarget(na.pureWhiteTarget));
       if (pwTarget && pwTarget.alive && this.isWolfCamp(pwTarget)) {
         markDead(pwTarget.seat, 'pure_white');
       }
     }
-    if (this.day >= 2 && na.wolfWitchTarget) {
+    if (this.day >= 2 && this.hasSeat(na.wolfWitchTarget)) {
       const wwTarget = this.pBySeat(this.mapNightTarget(na.wolfWitchTarget));
       if (wwTarget && wwTarget.alive && wwTarget.role === 'pure_white') {
         markDead(wwTarget.seat, 'wolf_witch');
@@ -474,13 +478,13 @@ class WerewolfRoom {
 
     // 1d. 恶灵骑士夜间被动反伤（限1次：预言家查验优先触发反伤，其次女巫毒杀触发并免疫该次毒药）
     let poisonBlockedByReflect = false;
-    const seerPlayer = (na.seerActorSeat !== null && na.seerActorSeat !== undefined)
+    const seerPlayer = this.hasSeat(na.seerActorSeat)
       ? this.pBySeat(na.seerActorSeat) : this.players.find(p => p.role === 'seer' && p.alive);
-    const witchPlayer = (na.witchActorSeat !== null && na.witchActorSeat !== undefined)
+    const witchPlayer = this.hasSeat(na.witchActorSeat)
       ? this.pBySeat(na.witchActorSeat) : this.players.find(p => p.role === 'witch' && p.alive);
 
-    const seerTargetP = seerT ? this.pBySeat(seerT) : null;
-    const poisonTargetP = poisonT ? this.pBySeat(poisonT) : null;
+    const seerTargetP = seerT !== null ? this.pBySeat(seerT) : null;
+    const poisonTargetP = poisonT !== null ? this.pBySeat(poisonT) : null;
     if (seerTargetP && seerTargetP.alive && seerTargetP.role === 'evil_knight' && !seerTargetP.evilReflectUsed && seerPlayer) {
       seerTargetP.evilReflectUsed = true;
       markDead(seerPlayer.seat, 'evil_reflect');
@@ -491,17 +495,17 @@ class WerewolfRoom {
     }
 
     // 2. 女巫毒药（摄梦人梦游者免疫毒药，恶灵骑士触发反伤时免疫）
-    if (poisonT && poisonT !== dreamT && !poisonBlockedByReflect) {
+    if (poisonT !== null && poisonT !== dreamT && !poisonBlockedByReflect) {
       markDead(poisonT, 'poison');
     }
 
     // 3. 摄梦人连续两晚梦同一人 -> 梦死
-    if (dreamT && this.lastDreamTarget && dreamT === this.lastDreamTarget) {
+    if (dreamT !== null && this.lastDreamTarget !== null && dreamT === this.lastDreamTarget) {
       markDead(dreamT, 'dream');
     }
 
     // 4. 奇迹商人首夜赐狼 -> 殉职
-    if (this.day === 1 && na.miracleTarget) {
+    if (this.day === 1 && this.hasSeat(na.miracleTarget)) {
       const target = this.pBySeat(this.mapNightTarget(na.miracleTarget));
       const miracleP = this.players.find(p => p.role === 'miracle' && p.alive);
       if (target && this.isWolfCamp(target) && miracleP) {
@@ -512,7 +516,7 @@ class WerewolfRoom {
     }
 
     // 5. 机械狼首夜学习
-    if (this.day === 1 && na.mechTarget) {
+    if (this.day === 1 && this.hasSeat(na.mechTarget)) {
       const mech = this.players.find(p => p.role === 'mech_wolf');
       const learned = this.pBySeat(this.mapNightTarget(na.mechTarget));
       if (mech && learned) {
@@ -522,15 +526,15 @@ class WerewolfRoom {
     }
 
     // 6. 狼美人魅惑记录
-    if (na.beautyTarget) {
+    if (this.hasSeat(na.beautyTarget)) {
       this.charmedSeat = this.mapNightTarget(na.beautyTarget);
     }
 
     // 更新跨夜记忆
-    this.lastGuardTarget = na.guardTarget || null;
-    this.lastDreamTarget = dreamT || null;
+    this.lastGuardTarget = this.hasSeat(na.guardTarget) ? na.guardTarget : null;
+    this.lastDreamTarget = dreamT !== null ? dreamT : null;
     this.lastMagicPair = na.magicianPair ? na.magicianPair.slice() : null;
-    if (na.gargoyleTarget) this.lastGargoyleTarget = na.gargoyleTarget;
+    if (this.hasSeat(na.gargoyleTarget)) this.lastGargoyleTarget = na.gargoyleTarget;
     this.lastDayExiledInfo = null;
 
     // 7. 连锁殉情/梦连死（摄梦人死则当夜梦游者同死；狼美人死则被魅惑者殉情；情侣死则另一半殉情）
@@ -540,11 +544,11 @@ class WerewolfRoom {
       for (const d of deadList.slice()) {
         const dp = this.pBySeat(d.seat);
         if (!dp) continue;
-        if (dp.role === 'dreamer' && dreamT && !deadList.some(x => x.seat === dreamT)) {
+        if (dp.role === 'dreamer' && dreamT !== null && !deadList.some(x => x.seat === dreamT)) {
           markDead(dreamT, 'dream_link');
           expanded = true;
         }
-        if (dp.role === 'wolf_beauty' && this.charmedSeat && !deadList.some(x => x.seat === this.charmedSeat)) {
+        if (dp.role === 'wolf_beauty' && this.hasSeat(this.charmedSeat) && !deadList.some(x => x.seat === this.charmedSeat)) {
           markDead(this.charmedSeat, 'beauty_link');
           expanded = true;
         }
@@ -1275,14 +1279,14 @@ class WerewolfRoom {
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'guard') {
-      if (act.target && act.target === this.lastGuardTarget) {
+      if (this.hasSeat(act.target) && act.target === this.lastGuardTarget) {
         if (!p.isBot) this.ctx.sendTo(p.player, { t: 'Gerr', msg: '守卫不能连续两晚守护同一名玩家' });
         return;
       }
-      na.guardTarget = act.target || null;
+      na.guardTarget = this.hasSeat(act.target) ? act.target : null;
       this.advanceOnlineNightStep();
     } else if (step.id === 'dreamer') {
-      if (!act.target || act.target === p.seat) {
+      if (!this.hasSeat(act.target) || act.target === p.seat) {
         if (!p.isBot) this.ctx.sendTo(p.player, { t: 'Gerr', msg: '摄梦人每晚必须选择 1 名其他玩家催眠' });
         return;
       }
@@ -1305,14 +1309,14 @@ class WerewolfRoom {
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'mech_wolf') {
-      na.mechTarget = act.target || null;
+      na.mechTarget = this.hasSeat(act.target) ? act.target : null;
       this.advanceOnlineNightStep();
     } else if (step.id === 'miracle') {
-      na.miracleTarget = act.target || null;
+      na.miracleTarget = this.hasSeat(act.target) ? act.target : null;
       na.miracleSkill = ['seer', 'witch_poison', 'guard'].includes(act.skill) ? act.skill : 'seer';
       this.advanceOnlineNightStep();
     } else if (step.id === 'gargoyle') {
-      if (act.target) {
+      if (this.hasSeat(act.target)) {
         if (act.target === this.lastGargoyleTarget) {
           if (!p.isBot) this.ctx.sendTo(p.player, { t: 'Gerr', msg: '石像鬼不能连续两晚查验同一名玩家' });
           return;
@@ -1337,7 +1341,7 @@ class WerewolfRoom {
         if (!p.isBot) this.ctx.sendTo(p.player, { t: 'Gerr', msg: '恶灵骑士不可自刀' });
         return;
       }
-      if (targetSeat > 0) {
+      if (this.hasSeat(targetSeat)) {
         const tp = this.pBySeat(targetSeat);
         if (tp && tp.role === 'evil_knight') {
           if (!p.isBot) this.ctx.sendTo(p.player, { t: 'Gerr', msg: '狼队不可袭击恶灵骑士' });
@@ -1358,16 +1362,16 @@ class WerewolfRoom {
         this.broadcastAll();
       }
     } else if (step.id === 'wolf_crow') {
-      if (act.target && act.target > 0 && !p.crowSlashUsed) {
+      if (this.hasSeat(act.target) && !p.crowSlashUsed) {
         p.crowSlashUsed = true;
         na.crowTarget = act.target;
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'wolf_beauty') {
-      na.beautyTarget = act.target || null;
+      na.beautyTarget = this.hasSeat(act.target) ? act.target : null;
       this.advanceOnlineNightStep();
     } else if (step.id === 'wolf_witch') {
-      if (act.target) {
+      if (this.hasSeat(act.target)) {
         const tgt = this.pBySeat(this.mapNightTarget(act.target));
         if (tgt) {
           na.wolfWitchTarget = act.target;
@@ -1377,7 +1381,7 @@ class WerewolfRoom {
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'pure_white') {
-      if (act.target) {
+      if (this.hasSeat(act.target)) {
         const tgt = this.pBySeat(this.mapNightTarget(act.target));
         if (tgt) {
           na.pureWhiteTarget = act.target;
@@ -1387,21 +1391,21 @@ class WerewolfRoom {
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'witch') {
-      if (act.save && p.hasAntidote && na.wolfTarget > 0) {
+      if (act.save && p.hasAntidote && this.hasSeat(na.wolfTarget)) {
         if (this.day > 1 && na.wolfTarget === p.seat) {
           if (!p.isBot) this.ctx.sendTo(p.player, { t: 'Gerr', msg: '女巫只有首夜可以自救' });
           return;
         }
         p.hasAntidote = false;
         na.witchSave = true;
-      } else if (act.poison && p.hasPoison) {
+      } else if (this.hasSeat(act.poison) && p.hasPoison) {
         p.hasPoison = false;
         na.witchPoison = act.poison;
         na.witchActorSeat = p.seat;
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'alchemist') {
-      if (act.save && p.hasAlchemistSave && na.wolfTarget > 0) {
+      if (act.save && p.hasAlchemistSave && this.hasSeat(na.wolfTarget)) {
         if (this.day > 1 && na.wolfTarget === p.seat) {
           if (!p.isBot) this.ctx.sendTo(p.player, { t: 'Gerr', msg: '炼金魔女只有首夜可以自救' });
           return;
@@ -1411,7 +1415,7 @@ class WerewolfRoom {
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'seer') {
-      if (act.target) {
+      if (this.hasSeat(act.target)) {
         const mapped = this.mapNightTarget(act.target);
         const tgt = this.pBySeat(mapped);
         if (tgt) {
@@ -1424,7 +1428,7 @@ class WerewolfRoom {
       }
       this.advanceOnlineNightStep();
     } else if (step.id === 'psychic') {
-      if (act.target) {
+      if (this.hasSeat(act.target)) {
         const mapped = this.mapNightTarget(act.target);
         const tgt = this.pBySeat(mapped);
         if (tgt) {
@@ -1792,7 +1796,7 @@ class WerewolfRoom {
     const wolfViewer = this.isPackWolf(viewer);
 
     let witchVictimSeat = null;
-    if ((viewer.role === 'witch' || viewer.role === 'alchemist') && viewer.alive && this.nightActions.wolfTarget > 0) {
+    if ((viewer.role === 'witch' || viewer.role === 'alchemist') && viewer.alive && this.hasSeat(this.nightActions.wolfTarget)) {
       if (this.mode === 'face' || (curStep && (curStep.id === 'witch' || curStep.id === 'alchemist'))) {
         witchVictimSeat = this.mapNightTarget(this.nightActions.wolfTarget);
       }

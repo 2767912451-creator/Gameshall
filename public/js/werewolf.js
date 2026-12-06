@@ -205,12 +205,13 @@
 
       if (sid === 'witch') {
         const vic = st.witchVictimSeat;
+        const hasVic = vic !== null && vic !== undefined;
         const info = document.createElement('div');
-        info.innerHTML = vic ? ('今晚倒牌的是：<b>' + escapeHtml(pLabel(vic)) + '</b>') : '今晚狼人空刀，无人倒牌';
+        info.innerHTML = hasVic ? ('今晚倒牌的是：<b>' + escapeHtml(pLabel(vic)) + '</b>') : '今晚狼人空刀，无人倒牌';
         panel.appendChild(info);
         const acts = document.createElement('div');
         acts.className = 'ww-btn-grid';
-        if (vic && st.yourHasAntidote) {
+        if (hasVic && st.yourHasAntidote) {
           const b = document.createElement('button');
           b.className = 'primary';
           b.textContent = '🧪 使用解药救 ' + pLabel(vic);
@@ -267,12 +268,13 @@
 
       if (sid === 'alchemist') {
         const vic = st.witchVictimSeat;
+        const hasVic = vic !== null && vic !== undefined;
         const info = document.createElement('div');
-        info.innerHTML = vic ? ('今晚倒牌的是：<b>' + escapeHtml(pLabel(vic)) + '</b>') : '今晚狼人空刀，无人倒牌';
+        info.innerHTML = hasVic ? ('今晚倒牌的是：<b>' + escapeHtml(pLabel(vic)) + '</b>') : '今晚狼人空刀，无人倒牌';
         panel.appendChild(info);
         const acts = document.createElement('div');
         acts.className = 'ww-btn-grid';
-        if (vic && st.yourHasAlchemistSave) {
+        if (hasVic && st.yourHasAlchemistSave) {
           const b = document.createElement('button');
           b.className = 'primary';
           b.textContent = '⚗️ 使用法老之蛇救 ' + pLabel(vic);
@@ -741,15 +743,16 @@
 
       // 今晚已记录汇总
       const na = st.nightActions;
+      const hasSeat = s => typeof s === 'number' && s >= 0;
       const summary = [
         na.magicianPair ? '🎩换号:' + na.magicianPair.map(pLabel).join('⇄') : '',
         na.alchemistFogSeats ? '⚗️雾:' + na.alchemistFogSeats.map(pLabel).join('/') : '',
-        na.guardTarget ? '🛡️守:' + pLabel(na.guardTarget) : '',
-        na.dreamTarget ? '🌙梦:' + pLabel(na.dreamTarget) : '',
-        na.wolfTarget > 0 ? '🐺刀:' + pLabel(na.wolfTarget) : (na.wolfTarget === -1 ? '🐺空刀' : ''),
-        na.crowTarget > 0 ? '🪶绝杀:' + pLabel(na.crowTarget) : '',
+        hasSeat(na.guardTarget) ? '🛡️守:' + pLabel(na.guardTarget) : '',
+        hasSeat(na.dreamTarget) ? '🌙梦:' + pLabel(na.dreamTarget) : '',
+        hasSeat(na.wolfTarget) ? '🐺刀:' + pLabel(na.wolfTarget) : (na.wolfTarget === -1 ? '🐺空刀' : ''),
+        hasSeat(na.crowTarget) ? '🪶绝杀:' + pLabel(na.crowTarget) : '',
         na.witchSave ? '🧪解药救' : '',
-        na.witchPoison ? '☠️毒:' + pLabel(na.witchPoison) : '',
+        hasSeat(na.witchPoison) ? '☠️毒:' + pLabel(na.witchPoison) : '',
         na.seerResult ? '🔮' + na.seerResult : '',
         na.psychicResult ? '👁️' + na.psychicResult : '',
         na.gargoyleResult ? '🗿' + na.gargoyleResult : '',

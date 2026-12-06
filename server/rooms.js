@@ -20,6 +20,11 @@ const GAMES = [
   require('./games/kittens'),
   require('./games/shengji'),
   require('./games/werewolf'),
+  require('./games/liarsbar'),
+  require('./games/avalon'),
+  require('./games/mahjong'),
+  require('./games/ludo'),
+  require('./games/snake'),
 ];
 
 class Room {
