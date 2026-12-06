@@ -130,7 +130,7 @@ async function testLobby() {
   await a.connect();
   a.send({ t: 'hello', name: '测试甲' });
   const h = await a.wait('hello', 4000);
-  assert.strictEqual(h.games.length, 21, '21 个游戏注册');
+  assert.strictEqual(h.games.length, 22, '22 个游戏注册');
   assert(h.rooms !== undefined, '房间列表');
   assert.strictEqual(h.account, null, '游客没有账号');
   a.send({ t: 'create', game: 'xiangqi' });
@@ -138,11 +138,13 @@ async function testLobby() {
   a.close();
 }
 
+let lastAuthCookie = null;
 async function register(client, prefix) {
   const name = prefix + crypto.randomBytes(4).toString('hex');
   const password = crypto.randomBytes(12).toString('hex');
   const result = await client.request('POST', '/api/register', { name, password });
   assert.strictEqual(result.status, 200);
+  lastAuthCookie = client.cookie;
   return { name, password };
 }
 
@@ -1294,6 +1296,118 @@ async function testFiveNewGames() {
   }
 }
 
+async function testMonopoly() {
+  const { Room: MonopolyRoom, TILES } = require('../server/games/monopoly');
+  assert.strictEqual(TILES.length, 32, '大富翁应包含 32 格棋盘');
+
+  const p4 = [0, 1, 2, 3].map(i => ({ seat: i, name: '富商' + i, isBot: false, conn: {} }));
+  let finished = null;
+  const ctx = {
+    room: { score: {} },
+    players: () => p4,
+    gameMode: () => 'classic',
+    sendTo: () => {},
+    broadcast: () => {},
+    broadcastOthers: () => {},
+    finishRound: (p) => { finished = p; },
+    hostSeat: () => 0,
+    endGame: () => {},
+    destroyRoom: () => {},
+  };
+
+  const mp = new MonopolyRoom(ctx);
+  mp.fastMode = true;
+  mp.start();
+  assert.strictEqual(mp.players[0].cash, 15000);
+
+  // 1) 遥控骰子直达 锦里小巷(1) -> 购买；再到 宽窄老街(3) -> 放弃触发全场竞拍并由 1号拍下
+  mp.players[0].cards = ['remote', 'demolish'];
+  mp.onAction({ seat: 0 }, { useCard: { card: 'remote', value: 1 } });
+  // forcedRoll=1 会被 clamp 至 2..12 -> 2(命运)，所以显式测走到 1号位购地 + 同色双倍/盖房/竞拍
+  mp.phase = 'roll';
+  mp.turnIdx = 0;
+  mp.players[0].pos = 0;
+  mp.movePlayerSteps(mp.players[0], 1, false);
+  assert.strictEqual(mp.phase, 'buy');
+  mp.onAction({ seat: 0 }, { buy: true });
+  assert.strictEqual(mp.props[1].owner, 0, '应成功买下锦里小巷');
+
+  // 2) 同色集齐双倍租金 + 盖房 + 拆迁卡
+  mp.props[3].owner = 0;
+  assert.strictEqual(mp.calcRent(TILES[1], 7), TILES[1].rents[0] * 2, '集齐棕区两地空地应双倍租金');
+  mp.onAction({ seat: 0 }, { build: 1 });
+  assert.strictEqual(mp.props[1].level, 1, '集齐街区后应可加盖房屋');
+
+  mp.turnIdx = 1;
+  mp.phase = 'roll';
+  mp.players[1].cards = ['demolish', 'shield'];
+  mp.onAction({ seat: 1 }, { useCard: { card: 'demolish', tileId: 1 } });
+  assert.strictEqual(mp.props[1].level, 0, '拆迁卡应使对手建筑降级');
+
+  // 3) 放弃买地进入竞拍 -> 2号出价拍得
+  mp.turnIdx = 0;
+  mp.phase = 'roll';
+  mp.players[0].pos = 4;
+  mp.movePlayerSteps(mp.players[0], 2, false); // 到达 书院街(6)
+  assert.strictEqual(mp.phase, 'buy');
+  mp.onAction({ seat: 0 }, { passBuy: true });
+  assert.strictEqual(mp.phase, 'auction');
+  mp.onAction({ seat: 2 }, { bid: 600 });
+  mp.finishAuction();
+  assert.strictEqual(mp.props[6].owner, 2, '竞拍价高者应获得地产');
+
+  // 4) 免租护盾免单 & 现金不足进入抵押清债
+  mp.turnIdx = 1;
+  mp.phase = 'roll';
+  mp.players[1].pos = 0;
+  mp.movePlayerSteps(mp.players[1], 1, false); // 1号踩到0号集齐棕区(1)
+  assert.strictEqual(mp.phase, 'rent_shield', '持有免租护盾时应弹出免租询问');
+  mp.onAction({ seat: 1 }, { useShield: true });
+  assert.strictEqual(mp.players[1].cards.includes('shield'), false, '使用后应消耗护盾');
+
+  // 5) 极速破产清债与破产移交资产淘汰胜
+  mp.players[2].cash = 50;
+  mp.players[3].cash = 50;
+  mp.players[1].cash = 10;
+  mp.initiateDebt(mp.players[1], 0, 300, false);
+  assert.strictEqual(mp.phase, 'debt');
+  mp.onAction({ seat: 1 }, { bankrupt: true });
+  assert.strictEqual(mp.players[1].bankrupt, true);
+  mp.players[2].bankrupt = true;
+  mp.players[3].bankrupt = true;
+  assert.strictEqual(mp.checkVictory(), true, '其余对手破产后应结束对局');
+  assert(finished && finished.winners.includes(0));
+  mp.destroy();
+
+  // 6) 极速财富赛 (fast) 资产破 ¥28000 胜利 + 联机 WS 校验
+  const mpFast = new MonopolyRoom({ ...ctx, gameMode: () => 'fast', finishRound: (p) => { finished = p; } });
+  mpFast.fastMode = true;
+  mpFast.start();
+  mpFast.players[0].cash = 29000;
+  assert.strictEqual(mpFast.checkVictory(), true, '极速财富赛总资产突破 ¥28000 应立即获胜');
+  mpFast.destroy();
+
+  const c = new WsClient(BASE);
+  try {
+    c.cookie = lastAuthCookie;
+    await c.connect();
+    c.send({ t: 'hello' }); await c.wait('hello');
+    c.send({ t: 'create', game: 'monopoly' });
+    const j = await c.wait('joined');
+    assert.strictEqual(j.gameMode, 'classic');
+    c.send({ t: 'setMode', mode: 'fast' });
+    assert.strictEqual((await c.wait('room')).gameMode, 'fast');
+    c.send({ t: 'start' });
+    const rStart = await c.wait('room');
+    assert.strictEqual(rStart.players.length, 4, '大富翁应自动补满4位财团玩家');
+    const st = await c.wait('Gstate');
+    assert.strictEqual(st.game, 'monopoly');
+    assert.strictEqual(st.mode, 'fast');
+  } finally {
+    c.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -1315,6 +1429,7 @@ async function main() {
   await test('狼人杀网杀全板子、面杀法官上帝控台与联机', testWerewolf);
   await test('房间实时语音按住发言转发与房间隔离', testRoomVoice);
   await test('五大新游戏（骗子酒馆/阿瓦隆/北方麻将/飞行棋/贪吃蛇大乱斗）', testFiveNewGames);
+  await test('大富翁32格棋盘、地契竞拍、盖房拆迁、抵押清债与双模式联机', testMonopoly);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

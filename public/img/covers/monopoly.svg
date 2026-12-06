@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f5132"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#fef3c7" stop-opacity="0.35"/><stop offset="1" stop-color="#fef3c7" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#glow)"/>
+  <!-- 透视绘本棋盘 -->
+  <polygon points="80,295 220,175 460,175 560,295" fill="#ecfdf5" stroke="#1e293b" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="200" y="175" width="90" height="22" fill="#ef4444" stroke="#1e293b" stroke-width="3"/>
+  <rect x="295" y="175" width="90" height="22" fill="#3b82f6" stroke="#1e293b" stroke-width="3"/>
+  <rect x="390" y="175" width="75" height="22" fill="#eab308" stroke="#1e293b" stroke-width="3"/>
+  <!-- 手绘绿房与红酒店 -->
+  <g transform="translate(198 118)">
+    <polygon points="0,34 32,8 64,34 64,74 0,74" fill="#22c55e" stroke="#1e293b" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="22" y="46" width="18" height="28" rx="3" fill="#fef3c7" stroke="#1e293b" stroke-width="3"/>
+  </g>
+  <g transform="translate(278 72)">
+    <polygon points="0,44 46,6 92,44 92,118 0,118" fill="#ef4444" stroke="#1e293b" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="18" y="48" width="18" height="20" rx="3" fill="#fef08a" stroke="#1e293b" stroke-width="3"/>
+    <rect x="56" y="48" width="18" height="20" rx="3" fill="#fef08a" stroke="#1e293b" stroke-width="3"/>
+    <rect x="34" y="82" width="24" height="36" rx="4" fill="#fde68a" stroke="#1e293b" stroke-width="3"/>
+  </g>
+  <!-- 礼帽与金币骰子 -->
+  <g transform="translate(418 110)">
+    <ellipse cx="42" cy="70" rx="44" ry="14" fill="#1e293b"/>
+    <rect x="16" y="16" width="52" height="54" rx="8" fill="#334155" stroke="#0f172a" stroke-width="4"/>
+    <rect x="16" y="54" width="52" height="10" fill="#eab308"/>
+  </g>
+  <g transform="translate(115 215) rotate(-14)">
+    <rect width="54" height="54" rx="11" fill="#fffbeb" stroke="#1e293b" stroke-width="4.5"/>
+    <circle cx="16" cy="16" r="5" fill="#dc2626"/><circle cx="38" cy="16" r="5" fill="#dc2626"/>
+    <circle cx="27" cy="27" r="5" fill="#dc2626"/>
+    <circle cx="16" cy="38" r="5" fill="#dc2626"/><circle cx="38" cy="38" r="5" fill="#dc2626"/>
+  </g>
+  <circle cx="485" cy="245" r="28" fill="#fbbf24" stroke="#78350f" stroke-width="5"/>
+  <text x="485" y="255" text-anchor="middle" font-size="28" font-weight="900" fill="#78350f">¥</text>
+</svg>

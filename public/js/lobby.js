@@ -3,13 +3,13 @@
 const GAME_ICONS = {
   xiangqi: '帥', chess: '♞', doudizhu: '♠', q7w523: '7', tank: '▣', bomb: '✹',
   undercover: '？', drawguess: '✎', drawrelay: '⇄', uno: '↻', gomoku: '●', junqi: '旗', jungle: '虎', kittens: '🐱', shengji: '升', werewolf: '🐺',
-  liarsbar: '🔫', avalon: '🏰', mahjong: '🀄', ludo: '✈', snake: '🐍',
+  liarsbar: '🔫', avalon: '🏰', mahjong: '🀄', ludo: '✈', snake: '🐍', monopoly: '🎩',
 };
 const COVER_EXT = {
   xiangqi: 'webp', chess: 'webp', doudizhu: 'webp', q7w523: 'webp', tank: 'webp', bomb: 'webp',
   drawguess: 'webp', kittens: 'webp', shengji: 'webp', werewolf: 'webp', liarsbar: 'webp',
   avalon: 'webp', mahjong: 'webp', ludo: 'webp', snake: 'webp',
-  undercover: 'svg', drawrelay: 'svg', uno: 'svg', gomoku: 'svg', junqi: 'svg', jungle: 'svg',
+  undercover: 'svg', drawrelay: 'svg', uno: 'svg', gomoku: 'svg', junqi: 'svg', jungle: 'svg', monopoly: 'svg',
 };
 const roomPanel = document.getElementById('room-panel');
 const accountPanel = document.getElementById('account-panel');

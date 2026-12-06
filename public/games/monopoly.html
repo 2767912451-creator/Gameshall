@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大富翁 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=17">
+<link rel="stylesheet" href="/css/monopoly.css?v=1">
+</head>
+<body>
+<div class="game-wrap mp-wrap">
+  <div class="game-head">
+    <h2>🎩 大富翁（兰花财团风云）</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+    <div class="mp-layout">
+      <!-- 9x9 都市大棋盘 + 中心控制中庭 -->
+      <div class="mp-board" id="mp-board">
+        <div class="mp-center" id="mp-center"></div>
+      </div>
+
+      <!-- 右侧财团资产 / 锦囊卡 / 地产管理 / 事件日志 -->
+      <aside class="mp-side">
+        <section class="mp-card">
+          <h3>💼 财团资产榜</h3>
+          <div id="mp-players" class="mp-players"></div>
+        </section>
+
+        <section class="mp-card">
+          <h3>🎴 我的锦囊卡</h3>
+          <div id="mp-cards" class="mp-cards"></div>
+        </section>
+
+        <section class="mp-card">
+          <h3>🏘️ 我的地契管理 <small style="font-weight:400;color:var(--muted)">(点棋盘任意格可查详情)</small></h3>
+          <div id="mp-props" class="mp-props"></div>
+        </section>
+
+        <section class="mp-card">
+          <h3>📰 都市财经播报</h3>
+          <div id="mp-logs" class="mp-logs"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center;max-width:520px">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;white-space:pre-line;line-height:1.65"></p>
+      <button class="primary" onclick="location.reload()">再来一局</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+<script src="/js/net.js?v=16"></script>
+<script src="/js/monopoly.js?v=1"></script>
+</body>
+</html>

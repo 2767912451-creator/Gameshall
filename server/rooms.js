@@ -25,6 +25,7 @@ const GAMES = [
   require('./games/mahjong'),
   require('./games/ludo'),
   require('./games/snake'),
+  require('./games/monopoly'),
 ];
 
 class Room {
