@@ -358,7 +358,7 @@ dialog::backdrop { background: #18102995; }
   *, *::before, *::after { transition: none !important; }
 }
 /* 游戏页公共 */
-.game-wrap { max-width: 1100px; margin: 0 auto; padding: 12px 20px 40px; }
+.game-wrap { max-width: 1100px; margin: 0 auto; padding: 12px 20px 84px; }
 .game-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 16px; }
 .game-head h2 { font-size: 20px; }
 .game-head .back { font-size: 13px; text-decoration: none; color: #f39c12; }
@@ -514,7 +514,7 @@ canvas.game-canvas {
 canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 .opp-row, .action-row { flex-wrap: wrap; }
 @media (max-width: 520px) {
-  .game-wrap { padding: 12px 10px 24px; }
+  .game-wrap { padding: 12px 10px 84px; }
   .game-head { flex-wrap: wrap; }
   .game-head h2 { font-size: 1rem; }
   .game-cols, .opp-row { gap: 8px; }

@@ -127,6 +127,7 @@ const Net = (() => {
     ready: () => helloReceived,
     refreshSession,
     room: () => currentRoom,
+    game: () => game,
     seat: () => currentRoom ? currentRoom.yourSeat : -1,
     leave() {
       leaving = true;
@@ -329,19 +330,20 @@ const RoomUI = (() => {
   return {
     mount(element) {
       el = element;
-      if (game) document.body.dataset.gameTheme = game;
+      const g = Net.game ? Net.game() : null;
+      if (g) document.body.dataset.gameTheme = g;
       render();
       initHeaderLeave();
-      if (window.RoomVoice) RoomVoice.init();
-      Net.on('hello', () => { render(); syncHeaderLeave(); if (window.RoomVoice) RoomVoice.sync(); });
-      Net.on('room', () => { render(); syncHeaderLeave(); if (window.RoomVoice) RoomVoice.sync(); });
-      Net.on('joined', () => { render(); syncHeaderLeave(); if (window.RoomVoice) RoomVoice.sync(); });
+      if (typeof RoomVoice !== 'undefined') RoomVoice.init();
+      Net.on('hello', () => { render(); syncHeaderLeave(); if (typeof RoomVoice !== 'undefined') RoomVoice.sync(); });
+      Net.on('room', () => { render(); syncHeaderLeave(); if (typeof RoomVoice !== 'undefined') RoomVoice.sync(); });
+      Net.on('joined', () => { render(); syncHeaderLeave(); if (typeof RoomVoice !== 'undefined') RoomVoice.sync(); });
       Net.on('left', () => {
         document.getElementById('game-area').style.display = 'none';
         document.getElementById('over-modal').style.display = 'none';
         render();
         syncHeaderLeave();
-        if (window.RoomVoice) RoomVoice.reset();
+        if (typeof RoomVoice !== 'undefined') RoomVoice.reset();
       });
     },
   };
