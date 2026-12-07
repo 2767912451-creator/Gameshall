@@ -130,7 +130,7 @@ async function testLobby() {
   await a.connect();
   a.send({ t: 'hello', name: '测试甲' });
   const h = await a.wait('hello', 4000);
-  assert.strictEqual(h.games.length, 22, '22 个游戏注册');
+  assert.strictEqual(h.games.length, 23, '23 个游戏注册');
   assert(h.rooms !== undefined, '房间列表');
   assert.strictEqual(h.account, null, '游客没有账号');
   a.send({ t: 'create', game: 'xiangqi' });
@@ -1408,6 +1408,122 @@ async function testMonopoly() {
   }
 }
 
+// ---------- 三国杀全规则与24经典武将联机验证 ----------
+async function testSanguosha() {
+  const { Room: SgsRoom, HEROES, CARD_DEFS } = require('../server/games/sanguosha');
+  const { buildDeck } = require('../server/games/sanguosha-data');
+  assert.strictEqual(HEROES.length, 24, '应包含 24 位经典武将');
+  assert.strictEqual(buildDeck().length, 152, '军争牌堆共 152 张牌');
+  assert(CARD_DEFS.sha_fire && CARD_DEFS.sha_thunder && CARD_DEFS.tiesuo && CARD_DEFS.wuxie, '军争火/雷杀、铁索、无懈齐全');
+
+  const logs = [];
+  let finished = null;
+  const mockPlayers = [0, 1, 2, 3, 4].map(i => ({
+    seat: i, name: '将' + (i + 1), isBot: true, conn: null,
+  }));
+  const ctx = {
+    players: () => mockPlayers,
+    gameMode: () => 'identity5',
+    sendTo: () => {},
+    broadcast: (m) => logs.push(m),
+    finishRound: (w, r) => { finished = { w, r }; },
+    endGame: () => {},
+  };
+
+  // 1) 距离、+1/-1马、马超减距与关羽/赵云转化
+  const g = new SgsRoom(ctx);
+  g.fastMode = true;
+  g.players[0].role = 'lord'; g.players[1].role = 'rebel'; g.players[2].role = 'rebel';
+  g.players[3].role = 'loyal'; g.players[4].role = 'spy';
+  g.players[0].hero = 'guanyu';
+  g.players[1].hero = 'zhaoyun';
+  g.players[2].hero = 'machao';
+  g.players[1].equips.horsePlus = { uid: 901, key: 'horse_plus', name: '的卢', cat: 'equip', slot: 'horsePlus' };
+  assert.strictEqual(g.seatDistance(g.players[0], g.players[1]), 2, '+1马令距离变为 2');
+  g.players[0].equips.horseMinus = { uid: 902, key: 'horse_minus', name: '赤兔', cat: 'equip', slot: 'horseMinus' };
+  assert.strictEqual(g.seatDistance(g.players[0], g.players[1]), 1, '-1马抵消+1马距离回 1');
+  assert.strictEqual(g.seatDistance(g.players[2], g.players[1]), 1, '马超【马术】天然减 1 距离');
+  assert(g.isSlashCard({ key: 'tao', color: 'red' }, g.players[0]), '关羽【武圣】红牌可当杀');
+  assert(g.isShanCard({ key: 'sha', color: 'black' }, g.players[1]), '赵云【龙胆】杀可当闪');
+
+  // 2) 嵌套无懈可击（先抵消再反无懈）
+  let canceledRes = null;
+  g.players[0].hand.push({ uid: 910, key: 'wuxie', name: '无懈可击', suit: 's', rank: 11, color: 'black' });
+  g.players[1].hand.push({ uid: 911, key: 'wuxie', name: '无懈可击', suit: 'c', rank: 12, color: 'black' });
+  g.askWuxie('南蛮入侵', g.players[2], (res) => { canceledRes = res; });
+  assert.strictEqual(g.pending.kind, 'wuxie');
+  g.playWuxieFrom(g.players[1], 911);
+  assert.strictEqual(g.pending.canceled, true, '首次无懈应抵消锦囊');
+  g.playWuxieFrom(g.players[0], 910);
+  assert.strictEqual(canceledRes, false, '反无懈后不再有任何无懈牌，应结算为生效 (canceled=false)');
+
+  // 3) 铁索连环传导火焰伤害 + 藤甲 +1
+  g.players[1].chained = true;
+  g.players[2].chained = true;
+  g.players[1].hp = 4; g.players[2].hp = 4;
+  g.players[2].equips.armor = { uid: 912, key: 'tengjia', name: '藤甲', cat: 'equip', slot: 'armor' };
+  g.tasks.unshift({ type: 'damage', fromSeat: 0, toSeat: 1, amount: 1, elem: 'fire', sourceCards: [] });
+  g.step();
+  assert.strictEqual(g.players[1].hp, 3, '火杀主目标扣 1 血');
+  assert.strictEqual(g.players[1].chained, false, '触发连环后解除横置');
+  assert.strictEqual(g.players[2].hp, 2, '连环传导火焰至藤甲角色应额外 +1 共扣 2 血');
+
+  // 4) 司马懿【鬼才】改判
+  g.players[3].hero = 'simayi';
+  g.players[3].hand.push({ uid: 920, key: 'tao', name: '桃', suit: 'h', rank: 6, color: 'red' });
+  let judgeFinal = null;
+  g.flipJudge(g.players[0], '乐不思蜀', (c) => { judgeFinal = c; });
+  g.step();
+  assert.strictEqual(g.pending.kind, 'guicai', '司马懿手牌非空应触发【鬼才】改判窗口');
+  g.resolvePending({ uid: 920 });
+  assert.strictEqual(judgeFinal.uid, 920, '鬼才改判替换生效');
+
+  // 5) 濒死求桃 + 击杀反贼奖3牌 + 主公胜利
+  g.players[3].hp = 0;
+  g.players[0].hand.push({ uid: 930, key: 'tao', name: '桃', suit: 'h', rank: 8, color: 'red' });
+  g.tasks.unshift({ type: 'dying', seat: 3, killerSeat: 1, cursor: 0 });
+  g.step();
+  if (g.pending && g.pending.kind === 'save_dying') {
+    g.resolvePending({ uid: 930 });
+  }
+  assert.strictEqual(g.players[3].hp, 1, '使用【桃】后从濒死救回至 1 血');
+
+  const beforeCards = g.players[0].hand.length;
+  g.killPlayer(g.players[1], g.players[0]);
+  assert.strictEqual(g.players[1].alive, false, '反贼甲阵亡');
+  assert.strictEqual(g.players[0].hand.length, beforeCards + 3, '击杀反贼奖励摸 3 张牌');
+  g.killPlayer(g.players[2], g.players[0]);
+  g.killPlayer(g.players[4], g.players[0]);
+  assert(finished && finished.w && String(finished.w.msg || '').includes('主公'), '消灭所有反贼与内奸后主公忠臣获胜');
+  g.destroy();
+
+  // 6) 联机创建三国杀房间 -> 自动补机器人 -> 选将 -> 下发 Gstate
+  const c = new WsClient(BASE);
+  try {
+    c.cookie = lastAuthCookie;
+    await c.connect();
+    c.send({ t: 'hello' }); await c.wait('hello');
+    c.send({ t: 'create', game: 'sanguosha' });
+    const j = await c.wait('joined');
+    assert.strictEqual(j.gameMode, 'identity5');
+    c.send({ t: 'setMode', mode: 'duel1v1' });
+    assert.strictEqual((await c.wait('room')).gameMode, 'duel1v1');
+    c.send({ t: 'start' });
+    const rStart = await c.wait('room');
+    assert.strictEqual(rStart.players.length, 2, '1v1 模式应开局满 2 位将领');
+    const st1 = await c.wait('Gstate');
+    assert.strictEqual(st1.game, 'sanguosha');
+    assert.strictEqual(st1.phase, 'hero_pick');
+    assert(st1.heroChoices && st1.heroChoices.length >= 1, '应下发可选武将列表');
+    c.send({ t: 'action', d: { pickHero: st1.heroChoices[0].id } });
+    const st2 = await c.wait('Gstate');
+    const me = st2.players.find(x => x.seat === st2.yourSeat);
+    assert(me && me.hero, '选将后应同步己方武将');
+  } finally {
+    c.close();
+  }
+}
+
 async function main() {
   console.log('== 引擎测试 ==');
   await test('中国象棋引擎', testXiangqi);
@@ -1430,6 +1546,7 @@ async function main() {
   await test('房间实时语音按住发言转发与房间隔离', testRoomVoice);
   await test('五大新游戏（骗子酒馆/阿瓦隆/北方麻将/飞行棋/贪吃蛇大乱斗）', testFiveNewGames);
   await test('大富翁32格棋盘、地契竞拍、盖房拆迁、抵押清债与双模式联机', testMonopoly);
+  await test('三国杀152张军争牌堆、24武将、嵌套无懈/改判/连环/濒死与联机', testSanguosha);
   console.log('== 结果: ' + passed + ' 通过, ' + failed + ' 失败 ==');
   process.exit(failed ? 1 : 0);
 }

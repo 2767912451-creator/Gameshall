@@ -26,6 +26,7 @@ const GAMES = [
   require('./games/ludo'),
   require('./games/snake'),
   require('./games/monopoly'),
+  require('./games/sanguosha'),
 ];
 
 class Room {
@@ -45,6 +46,14 @@ class Room {
   }
 
   maxSeats() { return this.meta.seats; }
+
+  fillToCount() {
+    if (Array.isArray(this.meta.modes) && this.gameMode) {
+      const m = this.meta.modes.find(x => x.id === this.gameMode);
+      if (m && m.fillTo) return m.fillTo;
+    }
+    return this.meta.fillTo || this.maxSeats();
+  }
 
   nextSeat() {
     const used = this.players.map(p => p.seat);
@@ -92,7 +101,7 @@ class Room {
       id: this.id, game: this.game, gameName: this.meta.name, host: this.hostSeat,
       players: this.seatList(), yourSeat: player.seat, started: !!this.instance,
       maxSeats: this.maxSeats(), allowBots: this.meta.allowBots !== false,
-      minHumans: this.meta.minHumans || 1, fillTo: this.meta.fillTo || this.maxSeats(),
+      minHumans: this.meta.minHumans || 1, fillTo: this.fillToCount(),
     };
     if (this.meta.wordBanks) {
       state.wordBank = this.wordBank || 'daily';

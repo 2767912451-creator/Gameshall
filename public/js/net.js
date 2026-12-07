@@ -144,7 +144,7 @@ const RoomUI = (() => {
     xiangqi: 'webp', chess: 'webp', doudizhu: 'webp', q7w523: 'webp', tank: 'webp', bomb: 'webp',
     drawguess: 'webp', kittens: 'webp', shengji: 'webp', werewolf: 'webp', liarsbar: 'webp',
     avalon: 'webp', mahjong: 'webp', ludo: 'webp', snake: 'webp',
-    undercover: 'svg', drawrelay: 'svg', uno: 'svg', gomoku: 'svg', junqi: 'svg', jungle: 'svg', monopoly: 'svg',
+    undercover: 'svg', drawrelay: 'svg', uno: 'svg', gomoku: 'svg', junqi: 'svg', jungle: 'svg', monopoly: 'svg', sanguosha: 'svg',
   };
 
   function render() {

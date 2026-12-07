@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三国杀 · 兰花游戏厅</title>
+<script src="/js/theme.js?v=11"></script>
+<link rel="stylesheet" href="/css/style.css?v=17">
+<link rel="stylesheet" href="/css/sanguosha.css?v=1">
+</head>
+<body>
+<div class="game-wrap sgs-wrap">
+  <div class="game-head">
+    <h2>⚔️ 三国杀（军争全规则·24经典武将）</h2>
+    <div class="game-head-actions"><div data-theme-switch></div><a class="back" href="/">← 返回大厅</a></div>
+  </div>
+  <div id="roombar"></div>
+
+  <div id="game-area" style="display:none">
+    <div class="statusbar" id="statusbar"></div>
+
+    <!-- 选将面板 -->
+    <div id="hero-pick-panel" class="sgs-pick-panel" style="display:none">
+      <div class="sgs-pick-head">
+        <span id="pick-role-badge" class="sgs-role-pill"></span>
+        <h3>请选择本局出战武将</h3>
+      </div>
+      <div id="hero-pick-grid" class="sgs-pick-grid"></div>
+    </div>
+
+    <!-- 主牌桌与战况侧栏 -->
+    <div class="sgs-layout">
+      <div class="sgs-table">
+        <!-- 其余武将座位区（点击可选作目标） -->
+        <div id="sgs-seats" class="sgs-seats"></div>
+
+        <!-- 中央响应 / 提示 / 行动控制台 -->
+        <div id="sgs-prompt" class="sgs-prompt"></div>
+
+        <!-- 我方武将面板 + 装备/判定区 + 主动技能 + 手牌区 -->
+        <div id="sgs-me" class="sgs-me"></div>
+      </div>
+
+      <aside class="sgs-side">
+        <section class="sgs-side-card">
+          <h3>📜 战况日志</h3>
+          <div id="sgs-logs" class="sgs-logs"></div>
+        </section>
+        <section class="sgs-side-card">
+          <h3>📖 规则速览</h3>
+          <div class="sgs-guide">
+            <p><b>出牌操作：</b>点击手牌选中 → 在牌桌点击目标角色 → 点「打出/发动」。</p>
+            <p><b>连招技巧：</b></p>
+            <ul>
+              <li>关羽红牌可作【杀】；赵云【杀】【闪】互换。</li>
+              <li>甘宁黑牌点「奇袭当拆」；大乔♦牌点「国色当乐」。</li>
+              <li>袁绍选2张同花色牌可点「乱击万箭」；丈八蛇矛选2张牌当【杀】。</li>
+              <li>铁索连环重铸可摸1牌，火/雷伤害会传导至所有连环角色。</li>
+            </ul>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" style="display:none">
+    <div class="panel-card" style="text-align:center;max-width:540px">
+      <h3 id="over-title"></h3>
+      <p id="over-msg" style="margin-bottom:14px;white-space:pre-line;line-height:1.65"></p>
+      <button class="primary" onclick="location.reload()">再来一局</button>
+      <button onclick="Net.leave()">返回大厅</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/net.js?v=16"></script>
+<script src="/js/sanguosha.js?v=1"></script>
+</body>
+</html>

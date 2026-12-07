@@ -542,6 +542,7 @@ canvas.game-canvas { height: auto; box-shadow: var(--shadow); }
 [data-game="ludo"] { --cover-a: #b91c1c; --cover-b: #2563eb; }
 [data-game="snake"] { --cover-a: #0f766e; --cover-b: #16a34a; }
 [data-game="monopoly"] { --cover-a: #0f5132; --cover-b: #d97706; }
+[data-game="sanguosha"] { --cover-a: #7f1d1d; --cover-b: #b45309; }
 .section-head { flex-wrap: wrap; }
 
 /* ---------- 大厅筛选、实时徽章与快速进房 ---------- */

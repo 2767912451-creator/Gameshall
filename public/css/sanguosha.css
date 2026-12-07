@@ -1,0 +1,336 @@
+.sgs-wrap { max-width: 1260px; }
+
+.sgs-pick-panel {
+  background: var(--panel);
+  border: 2px solid rgba(185, 28, 28, 0.35);
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+.sgs-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.sgs-pick-head h3 { margin: 0; font-size: 18px; }
+
+.sgs-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #991b1b, #d97706);
+  color: #fffbeb;
+}
+
+.sgs-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.sgs-hero-pick {
+  text-align: left;
+  background: var(--panel2);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  color: var(--text);
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.sgs-hero-pick:hover {
+  transform: translateY(-2px);
+  border-color: #d97706;
+  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.22);
+}
+.sgs-hero-pick .h-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.sgs-hero-pick .h-skill {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.sgs-layout {
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .sgs-layout { grid-template-columns: 1fr; }
+}
+
+.sgs-table {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sgs-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.sgs-seat {
+  position: relative;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+}
+.sgs-seat:hover { border-color: #d97706; }
+.sgs-seat.active-turn {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+}
+.sgs-seat.selected {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.08);
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35);
+}
+.sgs-seat.dead {
+  opacity: 0.48;
+  filter: grayscale(0.8);
+  cursor: default;
+}
+
+.sgs-seat-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.sgs-seat-name {
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sgs-k-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+}
+.k-shu { background: #dc2626; }
+.k-wei { background: #2563eb; }
+.k-wu { background: #059669; }
+.k-qun { background: #7c3aed; }
+
+.sgs-hp-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 6px;
+  font-size: 13px;
+}
+.sgs-magatama {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+.sgs-magatama.low { background: #ef4444; }
+.sgs-magatama.empty { background: transparent; border-color: var(--muted); opacity: 0.45; }
+
+.sgs-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+}
+.sgs-badge {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--text);
+}
+.sgs-badge.warn { border-color: #f59e0b; color: #b45309; background: rgba(245, 158, 11, 0.14); }
+.sgs-badge.chain { border-color: #0284c7; color: #0369a1; background: rgba(14, 165, 233, 0.14); }
+.sgs-badge.role { font-weight: 800; }
+
+.sgs-prompt {
+  background: var(--panel);
+  border: 2px solid rgba(217, 119, 6, 0.45);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.sgs-prompt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.sgs-prompt-title { font-weight: 800; font-size: 15px; color: var(--text); }
+.sgs-prompt-msg { font-size: 13px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
+.sgs-prompt-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sgs-wugu-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sgs-me {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+.sgs-me.my-turn {
+  border-color: #f59e0b;
+  box-shadow: 0 6px 22px rgba(245, 158, 11, 0.18);
+}
+
+.sgs-me-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.sgs-me-skill {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.sgs-zones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sgs-equip-slot {
+  background: var(--panel2);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.sgs-equip-slot.filled {
+  border-style: solid;
+  border-color: #d97706;
+}
+
+.sgs-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sgs-card {
+  width: 96px;
+  min-height: 122px;
+  background: linear-gradient(180deg, #fffdf7, #f5ebd9);
+  color: #1f2937;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 7px 7px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+  text-align: left;
+}
+.sgs-card:hover {
+  transform: translateY(-4px);
+  border-color: #f59e0b;
+}
+.sgs-card.selected {
+  transform: translateY(-9px);
+  border-color: #dc2626;
+  box-shadow: 0 10px 18px rgba(220, 38, 38, 0.28);
+}
+.sgs-card.cat-trick { background: linear-gradient(180deg, #fffbeb, #fde68a); }
+.sgs-card.cat-delay { background: linear-gradient(180deg, #f5f3ff, #ddd6fe); }
+.sgs-card.cat-equip { background: linear-gradient(180deg, #ecfdf5, #a7f3d0); }
+
+.sgs-card-suit {
+  font-size: 12px;
+  font-weight: 800;
+}
+.sgs-card-suit.red { color: #dc2626; }
+.sgs-card-suit.black { color: #0f172a; }
+.sgs-card-name {
+  font-size: 15px;
+  font-weight: 900;
+  text-align: center;
+  margin: 4px 0;
+  line-height: 1.2;
+}
+.sgs-card-desc {
+  font-size: 10px;
+  color: #475569;
+  line-height: 1.3;
+}
+
+.sgs-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sgs-side-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+}
+.sgs-side-card h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.sgs-logs {
+  max-height: 360px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sgs-log-item {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--panel2);
+}
+.sgs-guide {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.sgs-guide ul { margin: 4px 0 0 16px; padding: 0; }

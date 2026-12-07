@@ -227,8 +227,17 @@ function dispatch(conn, msg) {
           }
         }
       } else {
-        // 自动补满机器人
-        const fillTo = room.meta.fillTo || room.maxSeats();
+        // 自动补满机器人（支持按子模式 fillTo 人数开局）
+        const fillTo = room.fillToCount();
+        const modeObj = Array.isArray(room.meta.modes) && room.gameMode
+          ? room.meta.modes.find(m => m.id === room.gameMode) : null;
+        if (modeObj && modeObj.fillTo && room.players.length > fillTo) {
+          safeSend(conn, {
+            t: 'error',
+            msg: '当前房内有 ' + room.players.length + ' 人，超过【' + modeObj.name + '】所需的 ' + fillTo + ' 人',
+          });
+          return;
+        }
         while (room.meta.allowBots !== false && room.players.length < fillTo) {
           const seat = room.nextSeat();
           room.addBot(botNames[seat] || ('机器人' + (seat + 1)));
