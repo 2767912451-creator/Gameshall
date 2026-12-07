@@ -674,7 +674,7 @@ class MahjongRoom {
 exports.meta = {
   id: 'mahjong',
   name: '北方麻将',
-  category: 'cards',
+  category: 'board',
   seats: 4,
   fillTo: 4,
   minHumans: 1,

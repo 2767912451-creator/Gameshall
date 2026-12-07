@@ -448,7 +448,7 @@ class LiarsBarRoom {
 exports.meta = {
   id: 'liarsbar',
   name: '骗子酒馆',
-  category: 'cards',
+  category: 'party',
   seats: 6,
   fillTo: 4,
   minHumans: 1,

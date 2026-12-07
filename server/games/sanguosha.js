@@ -1807,7 +1807,7 @@ class SanguoshaRoom {
 exports.meta = {
   id: 'sanguosha',
   name: '三国杀',
-  category: 'cards',
+  category: 'board',
   seats: 8,
   fillTo: 5,
   minHumans: 1,
